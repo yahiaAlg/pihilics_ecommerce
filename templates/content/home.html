@@ -171,7 +171,7 @@
           {% if top_speed_spec %}<div><strong>{{ top_speed_spec }}</strong><span>Top Speed</span></div>{% endif %}
           {% endwith %}
         </div>
-        <div style="display:flex;gap:12px;margin-top:30px">
+        <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:30px">
           <a href="{% url 'catalog:product_detail' slug=flagship.slug %}" class="btn-volt">Discover {{ flagship.name }} <i class='bx bx-right-arrow-alt'></i></a>
           <a href="{% url 'catalog:configurator_model' slug=flagship.slug %}" class="btn-outline">Build Yours</a>
         </div>

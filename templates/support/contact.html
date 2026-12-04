@@ -22,7 +22,10 @@ rides along unaltered rather than being merged or rewritten.
   .dept-tabs { display: flex; gap: 0; margin-bottom: 24px; border-bottom: 1px solid var(--line-light); }
   .dept-tab { padding: 14px 22px; font-size: .82rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; border-bottom: 2px solid transparent; cursor: pointer; color: #999; transition: color .3s ease, border-color .3s ease; }
   .dept-tab.active { color: var(--ink); border-color: var(--ink); }
-  @media (max-width: 860px) { .contact-layout { grid-template-columns: 1fr; } }
+  .contact-layout > * { min-width: 0; }
+  .dept-tabs { overflow-x: auto; scrollbar-width: none; }
+  .dept-tab { white-space: nowrap; }
+  @media (max-width: 860px) { .contact-layout { grid-template-columns: 1fr; } .contact-form { padding: 28px 20px; } }
 </style>
 {% endblock %}
 

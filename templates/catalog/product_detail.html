@@ -291,7 +291,7 @@
         <div style="font-size:.82rem;color:#999">{{ product.availability_status.label }}</div>
       </div>
       <div class="sp-price">{{ product.price|price }}</div>
-      <div style="display:flex;gap:10px">
+      <div class="sp-actions">
         <button type="submit" form="addToCartForm" name="next" value="{% url 'cart:cart_detail' %}" class="btn-volt"><i class='bx bx-cart'></i>Add to Cart</button>
         <button type="submit" form="addToCartForm" name="next" value="{% url 'orders:checkout_information' %}" class="btn-ghost">Buy Now</button>
       </div>

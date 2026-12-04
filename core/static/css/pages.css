@@ -109,6 +109,7 @@
   gap: 60px;
   align-items: center;
 }
+.split-layout > * { min-width: 0; }
 .split-visual { overflow: hidden; aspect-ratio: 4 / 3; }
 .split-visual img { width: 100%; height: 100%; object-fit: cover; }
 .highlight-specs { display: flex; gap: 40px; flex-wrap: wrap; }
@@ -721,4 +722,56 @@
   .order-success-steps { grid-template-columns: 1fr; }
   .carousel-stage { aspect-ratio: 4 / 5; }
   .showcase-panel { min-height: 60vh; padding: 0 20px; }
+}
+
+/* ---- Mobile overflow safety net ----
+   A fixed header is as wide as the layout viewport, so ANY element wider than
+   the screen stretches the whole page and pushes the Build/burger buttons off
+   screen. Grid/flex children default to min-width:auto and refuse to shrink
+   below their content; these rules let them shrink instead. */
+img, video { max-width: 100%; }
+.split-layout > *, .shop-layout > *, .compare-slots > * { min-width: 0; }
+.search-bar-large input { min-width: 0; }
+.search-bar-large button { flex-shrink: 0; }
+@media (max-width: 560px) {
+  .compare-slots { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .search-bar-large { padding: 0 12px; }
+  .search-bar-large button { padding: 12px 14px; }
+}
+
+/* ---- Product detail: tabs + sticky purchase bar on phones ---- */
+.product-tabs { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.product-tabs::-webkit-scrollbar { display: none; }
+.product-tab { white-space: nowrap; flex-shrink: 0; }
+.sticky-purchase-inner > div:first-child { min-width: 0; }
+.sticky-purchase .sp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-actions { display: flex; gap: 10px; }
+@media (max-width: 700px) {
+  .product-tab { padding: 14px 18px; }
+  .sticky-purchase { padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .sticky-purchase-inner { flex-wrap: wrap; gap: 10px 12px; }
+  .sticky-purchase-inner > div:first-child { flex: 1 1 0; }
+  .sticky-purchase .sp-name { font-size: 1rem; }
+  .sticky-purchase .sp-price { font-size: 1.15rem; flex-shrink: 0; white-space: nowrap; }
+  .sp-actions { flex: 1 1 100%; }
+  .sp-actions > * { flex: 1; justify-content: center; padding: 13px 12px; }
+}
+
+/* ---- Compare table on phones/tablets: compact columns + sticky label column ---- */
+.compare-table-wrap { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+@media (max-width: 860px) {
+  .compare-table-wrap { padding: 24px 0; }
+  .compare-table { min-width: 100%; width: max-content; font-size: .86rem; }
+  .compare-table th, .compare-table td { padding: 12px 10px; }
+  .compare-table th:not(:first-child), .compare-table td:not(:first-child) { width: 150px; min-width: 150px; max-width: 150px; }
+  .compare-table th:first-child, .compare-table td:first-child {
+    width: 92px; min-width: 92px; max-width: 92px;
+    position: sticky; left: 0; z-index: 2;
+    background: var(--bone);
+    box-shadow: 1px 0 0 var(--line-light), 6px 0 8px -6px rgba(0, 0, 0, .18);
+    font-size: .74rem; letter-spacing: .04em; text-transform: uppercase;
+  }
+  .compare-table .compare-product-name { font-size: .95rem; line-height: 1.25; }
+  .compare-table .compare-product-price { font-size: 1rem; }
+  .compare-table .compare-product-img { margin-bottom: 8px; }
 }

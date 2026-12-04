@@ -642,6 +642,7 @@ textarea.form-control { min-height: 120px; resize: vertical; }
 
 /* 18 — REVEAL UTILITIES */
 [data-reveal] { opacity: 0; transform: translateY(36px); }
+[data-reveal-img] { overflow: hidden; }
 [data-reveal-img] img { transform: scale(1.15); }
 .split-line { overflow: hidden; display: block; }
 .split-line > span { display: inline-block; transform: translateY(110%); }
@@ -740,4 +741,11 @@ textarea.form-control { min-height: 120px; resize: vertical; }
   [data-reveal] { opacity: 1 !important; transform: none !important; }
   .split-line > span { transform: none !important; }
   [data-reveal-img] img { transform: none !important; }
+}
+
+/* Very narrow phones: let long button labels wrap instead of overflowing */
+@media (max-width: 400px) {
+  .btn-volt, .btn-ghost, .btn-line, .btn-dark, .btn-outline {
+    white-space: normal; max-width: 100%; padding: 14px 20px; line-height: 1.3;
+  }
 }
