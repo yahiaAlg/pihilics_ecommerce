@@ -1,0 +1,22 @@
+{% extends "emails/base_email.html" %}
+
+{% block eyebrow_text %}Customer Updated{% endblock %}
+
+{% block content %}
+<p style="margin:0 0 4px;font-size:22px;font-weight:800;">{{ customer_name }}</p>
+<p style="margin:0 0 20px;font-size:13px;color:#666;">{{ customer_email }} &middot; {{ section }}</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+  {% for change in changes %}
+  <tr>
+    <td style="padding:9px 0;border-bottom:1px solid rgba(11,11,11,.08);font-size:13px;color:#666;">{{ change.label }}</td>
+    <td style="padding:9px 0;border-bottom:1px solid rgba(11,11,11,.08);font-size:13px;text-align:right;">
+      <span style="color:#999;text-decoration:line-through;">{{ change.old }}</span>
+      &rarr; <strong style="color:#0B0B0B;">{{ change.new }}</strong>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+
+{% include "emails/_button.html" with url=customer_url label="View customer in admin" %}
+{% endblock %}

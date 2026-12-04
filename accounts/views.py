@@ -30,6 +30,8 @@ from django.contrib.auth import logout as auth_logout
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
+from core.notifications import notify_customer_registered, notify_customer_updated
+
 from .forms import AddressForm, LoginForm, PreferencesForm, ProfileForm, RegisterForm
 from .models import Address
 
@@ -38,6 +40,21 @@ def _login(request, user):
     """See module docstring's BUG FOUND & FIXED note -- always use this instead of calling auth_login() directly."""
     request._pre_login_session_key = request.session.session_key
     auth_login(request, user)
+
+
+def _form_changes(form, fields=None):
+    """[(label, old, new)] for the fields a bound ModelForm/Form actually changed (call *before* save())."""
+    changes = []
+    for name in form.changed_data:
+        if fields and name not in fields:
+            continue
+        label = form.fields[name].label or name.replace("_", " ").title()
+        changes.append((label, form[name].initial, form.cleaned_data.get(name)))
+    return changes
+
+
+def _address_summary(address):
+    return f"{address.street}, {address.city} {address.postal_code} (wilaya {address.wilaya})"
 
 
 def register_view(request):
@@ -50,6 +67,7 @@ def register_view(request):
         if form.is_valid():
             user = form.save()
             _login(request, user)
+            notify_customer_registered(user)
             messages.success(request, f"Welcome to ARKO, {user.first_name}.")
             return redirect("accounts:account")
     else:
@@ -123,7 +141,9 @@ def profile_update_view(request):
         return redirect("accounts:account")
     form = ProfileForm(request.POST, instance=request.user.profile)
     if form.is_valid():
+        changes = _form_changes(form)  # read the old values before save() overwrites them
         form.save()
+        notify_customer_updated(request.user, "Profile", changes)
         messages.success(request, "Your profile has been updated.")
     else:
         messages.error(request, "Please correct the errors below.")
@@ -136,7 +156,9 @@ def preferences_update_view(request):
         return redirect("accounts:account")
     form = PreferencesForm(request.POST, instance=request.user.profile)
     if form.is_valid():
+        changes = _form_changes(form)
         form.save()
+        notify_customer_updated(request.user, "Preferences", changes)
         messages.success(request, "Your preferences have been saved.")
     else:
         messages.error(request, "Please correct the errors below.")
@@ -152,6 +174,7 @@ def address_create_view(request):
         address = form.save(commit=False)
         address.user = request.user
         address.save()
+        notify_customer_updated(request.user, "Addresses", [("Address added", "—", _address_summary(address))])
         messages.success(request, "Address added.")
     else:
         messages.error(request, "Please correct the errors below.")
@@ -163,9 +186,11 @@ def address_update_view(request, pk):
     address = get_object_or_404(Address, pk=pk, user=request.user)
     if request.method != "POST":
         return redirect("accounts:account")
+    before = _address_summary(address)  # is_valid() mutates the instance, so snapshot first
     form = AddressForm(request.POST, instance=address)
     if form.is_valid():
         form.save()
+        notify_customer_updated(request.user, "Addresses", [("Address", before, _address_summary(address))])
         messages.success(request, "Address updated.")
     else:
         messages.error(request, "Please correct the errors below.")
@@ -176,6 +201,8 @@ def address_update_view(request, pk):
 def address_delete_view(request, pk):
     address = get_object_or_404(Address, pk=pk, user=request.user)
     if request.method == "POST":
+        removed = _address_summary(address)
         address.delete()
+        notify_customer_updated(request.user, "Addresses", [("Address removed", removed, "—")])
         messages.success(request, "Address removed.")
     return redirect("accounts:account")

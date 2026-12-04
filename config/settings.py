@@ -318,3 +318,17 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 ADMIN_NOTIFICATION_EMAIL = os.environ.get(
     "ADMIN_NOTIFICATION_EMAIL", "admin@pihilics-product.com"
 )
+
+# Internal "seller / commercial" inboxes. Every order, cart and checkout
+# alert goes to ADMIN_NOTIFICATION_EMAIL *and* to these (comma-separated).
+# Members of the SELLER_GROUP_NAME auth group who have an email address are
+# added automatically on top -- see core.emails.staff_recipients().
+SELLER_NOTIFICATION_EMAILS = env_list(
+    "SELLER_NOTIFICATION_EMAILS",
+    "commercial@pihilics-product.com,sales@pihilics-product.com",
+)
+SELLER_GROUP_NAME = "Commercial"
+
+# Admin-alert mails for cart/account activity are sent from a background
+# thread so an SMTP round-trip never slows a customer's request.
+NOTIFY_ASYNC = env_bool("NOTIFY_ASYNC", default=True)

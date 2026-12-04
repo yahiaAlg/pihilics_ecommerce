@@ -1,0 +1,17 @@
+{% extends "emails/base_email.html" %}
+
+{% block eyebrow_text %}Seller Activity{% endblock %}
+
+{% block content %}
+<p style="margin:0 0 20px;font-size:22px;font-weight:800;">{{ order.reference }}</p>
+
+{% include "emails/_info_row.html" with label="Updated by" value=seller_name %}
+{% include "emails/_info_row.html" with label="Customer" value=order.contact_first_name|add:" "|add:order.contact_last_name %}
+{% include "emails/_info_row.html" with label="Current status" value=order.get_status_display %}
+
+<div style="margin-top:16px;padding:18px 20px;background-color:#F4F3EF;">
+  <p style="margin:0;font-size:13px;line-height:1.6;color:#444;">{{ summary }}</p>
+</div>
+
+{% include "emails/_button.html" with url=admin_order_url label="Open order in admin" %}
+{% endblock %}

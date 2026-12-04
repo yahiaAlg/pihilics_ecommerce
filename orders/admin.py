@@ -33,6 +33,9 @@ on an email that was never sent.
 from django.contrib import admin, messages
 from django.utils.html import format_html
 
+from core.emails import is_seller
+from core.notifications import notify_seller_order_action
+
 from .models import (
     Order,
     OrderItem,
@@ -143,6 +146,9 @@ class OrderAdmin(admin.ModelAdmin):
     actions = ["cancel_selected_orders"]
     date_hierarchy = "placed_at"
 
+    # Fields a seller (Commercial group) never needs: gateway internals.
+    SELLER_HIDDEN_FIELDS = {"chargily_checkout_id", "chargily_checkout_url"}
+
     @admin.display(description="Customer")
     def contact_name(self, obj):
         return f"{obj.contact_first_name} {obj.contact_last_name}"
@@ -155,13 +161,64 @@ class OrderAdmin(admin.ModelAdmin):
         # Immutable financial record (BR-ORD-02); cancel instead of deleting.
         return False
 
+    # -- seller (commercial) limited view ---------------------------------
+
+    def get_inlines(self, request, obj):
+        inlines = super().get_inlines(request, obj)
+        if is_seller(request.user):
+            # Payment-proof review is a finance decision: admin only.
+            return [inline for inline in inlines if inline is not PaymentProofInline]
+        return inlines
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if not is_seller(request.user):
+            return fieldsets
+        limited = []
+        for name, options in fieldsets:
+            fields = tuple(f for f in options["fields"] if f not in self.SELLER_HIDDEN_FIELDS)
+            if fields:
+                limited.append((name, {**options, "fields": fields}))
+        return limited
+
+    # -- admin is told whenever a seller acts on an order -------------------
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if change and is_seller(request.user) and "status" in form.changed_data:
+            previous = form.initial.get("status")
+            notify_seller_order_action(
+                obj, request.user,
+                f"Status changed from {OrderStatus(previous).label if previous else '—'} "
+                f"to {obj.get_status_display()}.",
+                previous_status=previous,
+            )
+
+    def save_formset(self, request, form, formset, change):
+        super().save_formset(request, form, formset, change)
+        if is_seller(request.user) and formset.model is ShipmentEvent and formset.has_changed():
+            lines = []
+            for sub in formset.forms:
+                if sub.has_changed() and sub.instance.pk:
+                    lines.append(f"{sub.instance.get_stage_display()}: "
+                                 + ", ".join(sub.changed_data))
+            if lines:
+                notify_seller_order_action(
+                    form.instance, request.user, "Shipment tracking updated — " + "; ".join(lines),
+                )
+
     @admin.action(description="Cancel selected orders (restores stock)")
     def cancel_selected_orders(self, request, queryset):
         cancelled = 0
         for order in queryset.exclude(status=OrderStatus.CANCELLED):
+            previous = order.status
             order.status = OrderStatus.CANCELLED
             order.save(update_fields=["status", "cancelled_at"])
             cancelled += 1
+            if is_seller(request.user):
+                notify_seller_order_action(
+                    order, request.user, "Order cancelled (stock restored).", previous_status=previous,
+                )
         self.message_user(request, f"{cancelled} order(s) cancelled; their stock has been restored.", level=messages.SUCCESS)
 
 

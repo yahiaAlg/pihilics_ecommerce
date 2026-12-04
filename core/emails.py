@@ -101,3 +101,86 @@ def send_admin_email(*, subject, template_name, context, reply_to=None, attachme
         reply_to=reply_to,
         attachments=attachments,
     )
+
+
+# ---------------------------------------------------------------------------
+# Staff (admin + seller) routing
+# ---------------------------------------------------------------------------
+
+def is_seller(user):
+    """A seller is a non-superuser staff member in the SELLER_GROUP_NAME group (limited admin view)."""
+    return bool(
+        user
+        and user.is_authenticated
+        and not user.is_superuser
+        and user.groups.filter(name=settings.SELLER_GROUP_NAME).exists()
+    )
+
+
+def seller_recipients():
+    """Configured seller inboxes plus the email of every active member of the seller group."""
+    from django.contrib.auth import get_user_model
+
+    addresses = list(settings.SELLER_NOTIFICATION_EMAILS)
+    members = get_user_model().objects.filter(
+        is_active=True, groups__name=settings.SELLER_GROUP_NAME
+    ).exclude(email="").values_list("email", flat=True)
+    addresses.extend(members)
+    return addresses
+
+
+def staff_recipients():
+    """Admin inbox first, then sellers; case-insensitively de-duplicated."""
+    seen, result = set(), []
+    for address in [settings.ADMIN_NOTIFICATION_EMAIL, *seller_recipients()]:
+        if address and address.lower() not in seen:
+            seen.add(address.lower())
+            result.append(address)
+    return result
+
+
+def send_staff_email(*, subject, template_name, context, reply_to=None, attachments=None):
+    """One message to the admin *and* the seller inboxes (a shared thread, not separate copies)."""
+    return send_branded_email(
+        to=staff_recipients(),
+        subject=subject,
+        template_name=template_name,
+        context=context,
+        reply_to=reply_to,
+        attachments=attachments,
+    )
+
+
+def admin_order_url(order):
+    """Deep link to the order's admin change page (status dropdown + shipment tracking live there)."""
+    from django.urls import reverse
+
+    return f"{settings.SITE_URL}{reverse('admin:orders_order_change', args=[order.pk])}"
+
+
+def run_in_background(func, *args, **kwargs):
+    """
+    Runs `func` off the request thread (settings.NOTIFY_ASYNC) so SMTP latency
+    never reaches the customer. Falls back to inline execution when disabled
+    (tests / verify scripts). Never raises.
+    """
+    if not getattr(settings, "NOTIFY_ASYNC", False):
+        try:
+            func(*args, **kwargs)
+        except Exception:
+            logger.exception("Background notification failed")
+        return
+
+    import threading
+
+    from django.db import connection
+
+    def runner():
+        try:
+            func(*args, **kwargs)
+        except Exception:
+            logger.exception("Background notification failed")
+        finally:
+            connection.close()
+
+    threading.Thread(target=runner, daemon=True).start()

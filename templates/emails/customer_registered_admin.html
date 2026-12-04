@@ -1,0 +1,13 @@
+{% extends "emails/base_email.html" %}
+
+{% block eyebrow_text %}New Customer{% endblock %}
+
+{% block content %}
+<p style="margin:0 0 20px;font-size:22px;font-weight:800;">{{ customer_name }}</p>
+
+{% include "emails/_info_row.html" with label="Email" value=customer_email %}
+{% include "emails/_info_row.html" with label="Username" value=user.username %}
+{% include "emails/_info_row.html" with label="Registered" value=user.date_joined|date:"d M Y H:i" %}
+
+{% include "emails/_button.html" with url=customer_url label="View customer in admin" %}
+{% endblock %}

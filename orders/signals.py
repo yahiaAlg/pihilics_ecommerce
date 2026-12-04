@@ -168,10 +168,16 @@ def send_order_mail(sender, instance, created, **kwargs):
     above rather than re-querying. Mail failures never raise (core.emails
     swallows them), so this never blocks the save that triggered it.
     """
+    from django.db import transaction
+
     from . import notifications
 
     if created:
-        notifications.send_order_confirmation(instance)
+        # The checkout view creates the Order first and its OrderItems after,
+        # inside one transaction. Sending now would mail an empty "Items"
+        # list, so defer until the transaction commits (runs immediately when
+        # there is no open transaction).
+        transaction.on_commit(lambda: notifications.send_order_confirmation(instance))
         return
 
     previous_status = getattr(instance, "_previous_status", None)
@@ -212,9 +218,11 @@ def send_payment_instructions_mail(sender, instance, created, **kwargs):
     """Transfer orders get the sales account details emailed alongside their receipt."""
     if not created or not instance.requires_payment_proof:
         return
+    from django.db import transaction
+
     from . import notifications
 
-    notifications.send_payment_instructions(instance)
+    transaction.on_commit(lambda: notifications.send_payment_instructions(instance))
 
 
 @receiver(pre_save, sender=Order)

@@ -12,6 +12,7 @@
 {% include "emails/_info_row.html" with label="Payment method" value=order.get_payment_method_display %}
 {% include "emails/_info_row.html" with label="Delivery" value=order.get_delivery_method_display %}
 {% include "emails/_info_row.html" with label="Wilaya" value=order.get_delivery_wilaya_display %}
+{% include "emails/_info_row.html" with label="Address" value=order.delivery_street|add:", "|add:order.delivery_city %}
 {% include "emails/_info_row.html" with label="Total" value=order.total|price %}
 
 <p style="margin:20px 0 8px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#666;">Items</p>
@@ -24,7 +25,14 @@
   {% endfor %}
 </table>
 
-<p style="margin:20px 0 0;font-size:13px;line-height:1.6;color:#444;">
+{% include "emails/_button.html" with url=admin_order_url label="Open order & change status" %}
+
+<p style="margin:0;font-size:13px;line-height:1.6;color:#444;">
+  Current status: <strong>{{ order.get_status_display }}</strong> &middot; Payment: <strong>{{ order.get_payment_state_display }}</strong>.
+  Log in to the admin and use the Status field to move it forward — the customer is emailed automatically.
+</p>
+
+<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#444;">
   {% if order.payment_method == "cib" %}
   Send the customer a secure CIB/Edahabia payment link to complete this order.
   {% else %}

@@ -41,7 +41,7 @@ import logging
 
 from django.urls import reverse
 
-from core.emails import send_admin_email, send_branded_email
+from core.emails import admin_order_url, send_admin_email, send_branded_email, send_staff_email
 
 logger = logging.getLogger("orders.notifications")
 
@@ -98,10 +98,12 @@ def send_order_confirmation(order):
         template_name="order_confirmation_customer",
         context=context,
     )
-    send_admin_email(
+    # Admin + seller (commercial) inboxes, with a one-click link to the
+    # order's admin page where its status can be changed.
+    send_staff_email(
         subject=f"New Order — {order.reference}",
         template_name="order_confirmation_admin",
-        context=context,
+        context={**context, "admin_order_url": admin_order_url(order)},
         reply_to=recipient,
     )
 

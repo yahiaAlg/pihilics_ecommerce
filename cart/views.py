@@ -18,6 +18,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from catalog.templatetags.catalog_extras import _currency_affixes
+from core.notifications import notify_cart_item_added
 from orders.utils import calculate_discount, calculate_shipping_cost
 
 from .forms import AddToCartForm, CartItemUpdateForm, PromoCodeForm
@@ -109,6 +110,7 @@ def add_to_cart_view(request):
             selected_size=form.cleaned_data.get("size", ""),
             selected_upgrades=form.get_selected_upgrades(),
         )
+        notify_cart_item_added(request, item)
         if _is_ajax(request):
             return JsonResponse({"ok": True, "item_id": item.pk, "summary": _cart_summary(cart, request)})
         messages.success(request, f'Added "{product.name}" to your cart.')
