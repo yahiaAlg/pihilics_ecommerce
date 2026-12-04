@@ -14,8 +14,12 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+from core.admin_views import metrics_view
+
 urlpatterns = (
     [
+        # Must precede admin.site.urls, which would otherwise swallow "admin/metrics/".
+        path("admin/metrics/", admin.site.admin_view(metrics_view), name="admin_metrics"),
         path("admin/", admin.site.urls),
         path("", include("content.urls")),
         path("", include("catalog.urls")),

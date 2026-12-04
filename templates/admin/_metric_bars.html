@@ -1,0 +1,14 @@
+{% load catalog_extras %}
+{# Horizontal CSS bars. Include with rows=... money=True|False #}
+{% if rows %}
+<ul class="mx-bars">
+  {% for r in rows %}
+  <li>
+    <div class="mx-bar-head"><span>{{ r.label }}</span>
+      <b>{% if money %}{{ r.value|price }}{% else %}{{ r.count }}{% endif %}</b></div>
+    <div class="mx-track"><div class="mx-fill" style="width:{{ r.pct }}%"></div></div>
+    <div class="mx-sub">{{ r.count }} {{ unit|default:"orders" }}{% if not money %} &middot; {{ r.value|price }}{% endif %}</div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p class="mx-empty">No data for these filters.</p>{% endif %}

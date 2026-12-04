@@ -1,0 +1,168 @@
+{% extends "admin/base_site.html" %}
+{% load catalog_extras %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .mx { max-width: 1280px; }
+  .mx-filters { background: var(--darkened-bg, #f8f8f8); border: 1px solid var(--hairline-color, #ddd); padding: 14px 16px; margin-bottom: 20px; border-radius: 6px; }
+  .mx-filters .row { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+  .mx-filters label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--body-quiet-color, #666); margin-bottom: 3px; }
+  .mx-filters select, .mx-filters input[type=date] { min-width: 130px; max-width: 200px; }
+  .mx-actions { display: flex; gap: 10px; align-items: center; margin-left: auto; }
+  .mx-actions a { font-size: 13px; }
+  .mx-range { margin: 0 0 16px; color: var(--body-quiet-color, #666); font-size: 13px; }
+  .mx-grid { display: grid; gap: 14px; margin-bottom: 22px; }
+  .mx-kpis { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .mx-two { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+  .mx-card { background: var(--body-bg, #fff); border: 1px solid var(--hairline-color, #ddd); border-radius: 6px; padding: 14px 16px; }
+  .mx-card h3 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--body-quiet-color, #666); }
+  .mx-kpi b { display: block; font-size: 24px; line-height: 1.2; color: var(--body-fg, #333); }
+  .mx-kpi small { color: var(--body-quiet-color, #666); }
+  .mx-up { color: #1a7f37; font-weight: 700; } .mx-down { color: #cf222e; font-weight: 700; }
+  .mx-svg { width: 100%; height: 220px; display: block; }
+  .mx-rect { fill: var(--primary, #417690); } .mx-rect:hover { opacity: .75; }
+  .mx-axis { stroke: var(--hairline-color, #ccc); stroke-width: 1; }
+  .mx-tick { font-size: 11px; fill: var(--body-quiet-color, #666); }
+  .mx-bars { list-style: none; margin: 0; padding: 0; }
+  .mx-bars li { padding: 0; margin: 0 0 11px; border: 0; }
+  .mx-bar-head { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+  .mx-track { height: 7px; background: var(--darkened-bg, #eee); border-radius: 4px; margin: 4px 0 2px; overflow: hidden; }
+  .mx-fill { height: 100%; background: var(--primary, #417690); border-radius: 4px; }
+  .mx-sub { font-size: 11px; color: var(--body-quiet-color, #777); }
+  .mx-empty { color: var(--body-quiet-color, #777); margin: 0; }
+  .mx table { width: 100%; }
+  .mx td.num, .mx th.num { text-align: right; white-space: nowrap; }
+  .mx-note { font-size: 12px; color: var(--body-quiet-color, #777); margin: -8px 0 20px; }
+  .mx-warn b { color: #b35900; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo; Metrics</div>
+{% endblock %}
+
+{% block content %}
+<div class="mx">
+
+<form method="get" class="mx-filters">
+  <div class="row">
+    <div><label>Period</label>
+      <select name="preset">
+        {% for value, label in presets %}<option value="{{ value }}" {% if filters.preset == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        {% if filters.preset == "custom" %}<option value="custom" selected>Custom range</option>{% endif %}
+      </select></div>
+    <div><label>From</label><input type="date" name="date_from" value="{% if filters.preset == 'custom' %}{{ filters.date_from|date:'Y-m-d' }}{% endif %}"></div>
+    <div><label>To</label><input type="date" name="date_to" value="{% if filters.preset == 'custom' %}{{ filters.date_to|date:'Y-m-d' }}{% endif %}"></div>
+    <div><label>Group by</label>
+      <select name="group">{% for value, label in groups %}<option value="{{ value }}" {% if filters.group == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label>Status</label>
+      <select name="status"><option value="">All</option>{% for value, label in status_choices %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label>Payment method</label>
+      <select name="payment_method"><option value="">All</option>{% for value, label in payment_method_choices %}<option value="{{ value }}" {% if filters.payment_method == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label>Payment state</label>
+      <select name="payment_state"><option value="">All</option>{% for value, label in payment_state_choices %}<option value="{{ value }}" {% if filters.payment_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label>Delivery</label>
+      <select name="delivery_method"><option value="">All</option>{% for value, label in delivery_choices %}<option value="{{ value }}" {% if filters.delivery_method == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label>Wilaya</label>
+      <select name="wilaya"><option value="">All</option>{% for value, label in wilaya_choices %}<option value="{{ value }}" {% if filters.wilaya == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label>Product type</label>
+      <select name="product_type"><option value="">All</option>{% for value, label in product_type_choices %}<option value="{{ value }}" {% if filters.product_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label>Category</label>
+      <select name="category"><option value="">All</option>{% for c in categories %}<option value="{{ c.pk }}" {% if filters.category == c.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div><label>Customer</label>
+      <select name="customer"><option value="">All</option><option value="registered" {% if filters.customer == "registered" %}selected{% endif %}>Registered</option><option value="guest" {% if filters.customer == "guest" %}selected{% endif %}>Guest</option></select></div>
+    <div class="mx-actions">
+      <input type="submit" value="Apply" class="default">
+      <a href="{% url 'admin_metrics' %}">Reset</a>
+      <a href="?{{ querystring }}{% if querystring %}&amp;{% endif %}export=csv">Export orders (CSV)</a>
+    </div>
+  </div>
+</form>
+
+<p class="mx-range">
+  {% if filters.date_from %}{{ filters.date_from|date:"d M Y" }}{% else %}Beginning{% endif %} &ndash; {{ filters.date_to|date:"d M Y" }}
+  &middot; bucketed by {{ m.group }}
+  {% if m.previous %}&middot; arrows compare with the previous period of the same length{% endif %}
+</p>
+
+<div class="mx-grid mx-kpis">
+  <div class="mx-card mx-kpi"><h3>Revenue</h3><b>{{ m.kpi.revenue|price }}</b>
+    <small>{% if m.previous.revenue is not None %}<span class="{% if m.previous.revenue >= 0 %}mx-up">&#9650;{% else %}mx-down">&#9660;{% endif %} {{ m.previous.revenue|floatformat:1 }}%</span>{% else %}non-cancelled orders{% endif %}</small></div>
+  <div class="mx-card mx-kpi"><h3>Orders</h3><b>{{ m.kpi.orders }}</b>
+    <small>{% if m.previous.orders is not None %}<span class="{% if m.previous.orders >= 0 %}mx-up">&#9650;{% else %}mx-down">&#9660;{% endif %} {{ m.previous.orders|floatformat:1 }}%</span>{% else %}{{ m.total_orders }} incl. cancelled{% endif %}</small></div>
+  <div class="mx-card mx-kpi"><h3>Average order value</h3><b>{{ m.kpi.aov|price }}</b>
+    <small>{% if m.previous.aov is not None %}<span class="{% if m.previous.aov >= 0 %}mx-up">&#9650;{% else %}mx-down">&#9660;{% endif %} {{ m.previous.aov|floatformat:1 }}%</span>{% else %}per order{% endif %}</small></div>
+  <div class="mx-card mx-kpi"><h3>Units sold</h3><b>{{ m.kpi.units }}</b>
+    <small>{% if m.previous.units is not None %}<span class="{% if m.previous.units >= 0 %}mx-up">&#9650;{% else %}mx-down">&#9660;{% endif %} {{ m.previous.units|floatformat:1 }}%</span>{% else %}items{% endif %}</small></div>
+  <div class="mx-card mx-kpi"><h3>Delivered revenue</h3><b>{{ m.kpi.delivered_revenue|price }}</b><small>already in Delivered status</small></div>
+  <div class="mx-card mx-kpi"><h3>Cancelled</h3><b>{{ m.cancelled }}</b><small>{{ m.cancel_rate|floatformat:1 }}% of orders</small></div>
+  <div class="mx-card mx-kpi"><h3>Shipping collected</h3><b>{{ m.kpi.shipping|price }}</b><small>VAT {{ m.kpi.vat|price }}</small></div>
+  <div class="mx-card mx-kpi"><h3>Discounts given</h3><b>{{ m.kpi.discounts|price }}</b><small>promo codes</small></div>
+</div>
+
+<div class="mx-grid mx-two">
+  <div class="mx-card"><h3>Revenue over time</h3>{% include "admin/_metric_chart.html" with chart=m.revenue_chart %}</div>
+  <div class="mx-card"><h3>Orders over time</h3>{% include "admin/_metric_chart.html" with chart=m.orders_chart %}</div>
+</div>
+
+<div class="mx-grid mx-two">
+  <div class="mx-card"><h3>Orders by status</h3>{% include "admin/_metric_bars.html" with rows=m.by_status money=False %}</div>
+  <div class="mx-card"><h3>Revenue by payment method</h3>{% include "admin/_metric_bars.html" with rows=m.by_payment money=True %}</div>
+  <div class="mx-card"><h3>Revenue by delivery method</h3>{% include "admin/_metric_bars.html" with rows=m.by_delivery money=True %}</div>
+  <div class="mx-card"><h3>Top 10 wilayas by revenue</h3>{% include "admin/_metric_bars.html" with rows=m.by_wilaya money=True %}</div>
+  <div class="mx-card"><h3>Revenue by category</h3>{% include "admin/_metric_bars.html" with rows=m.by_category money=True unit="units" %}</div>
+  <div class="mx-card"><h3>Revenue by product type</h3>{% include "admin/_metric_bars.html" with rows=m.by_type money=True unit="units" %}</div>
+</div>
+{% if filters.product_type or filters.category %}
+<p class="mx-note">Product/category filter active: order-level figures count orders that contain a matching item (their full total); the product, category and type panels count matching lines only.</p>
+{% endif %}
+
+<div class="mx-grid mx-two">
+  <div class="mx-card"><h3>Top products</h3>
+    {% if m.top_products %}
+    <table><thead><tr><th>Product</th><th class="num">Units</th><th class="num">Revenue</th><th class="num">Share</th></tr></thead><tbody>
+      {% for p in m.top_products %}<tr><td>{{ p.name }}</td><td class="num">{{ p.units }}</td><td class="num">{{ p.revenue|price }}</td><td class="num">{{ p.share|floatformat:1 }}%</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="mx-empty">No sales for these filters.</p>{% endif %}
+  </div>
+
+  <div class="mx-card"><h3>Customers</h3>
+    <table><tbody>
+      <tr><td>New accounts in period</td><td class="num"><b>{{ m.customers.new }}</b></td></tr>
+      <tr><td>Unique buyers</td><td class="num"><b>{{ m.customers.buyers }}</b></td></tr>
+      <tr><td>&nbsp;&nbsp;first-time buyers</td><td class="num">{{ m.customers.new_buyers }}</td></tr>
+      <tr><td>&nbsp;&nbsp;returning buyers</td><td class="num">{{ m.customers.returning }}</td></tr>
+      <tr><td>Orders from registered accounts</td><td class="num">{{ m.customers.registered_share|floatformat:1 }}%</td></tr>
+    </tbody></table>
+    <h3 style="margin-top:18px;">Needs attention now <small style="text-transform:none;letter-spacing:0;">(ignores filters)</small></h3>
+    <table class="mx-warn"><tbody>
+      <tr><td>Orders awaiting fulfilment</td><td class="num"><b>{{ m.live.awaiting_fulfilment }}</b></td></tr>
+      <tr><td>Payment proofs to review</td><td class="num"><b>{{ m.live.proofs_to_review }}</b></td></tr>
+      <tr><td>Carts with items</td><td class="num"><b>{{ m.live.open_carts }}</b> &middot; {{ m.live.open_cart_value|price }}</td></tr>
+    </tbody></table>
+  </div>
+</div>
+
+<div class="mx-grid mx-two">
+  <div class="mx-card"><h3>Recent matching orders</h3>
+    {% if m.recent_orders %}
+    <table><thead><tr><th>Order</th><th>Customer</th><th>Status</th><th class="num">Total</th></tr></thead><tbody>
+      {% for o in m.recent_orders %}<tr>
+        <td><a href="{% url 'admin:orders_order_change' o.pk %}">{{ o.reference }}</a></td>
+        <td>{{ o.contact_first_name }} {{ o.contact_last_name }}</td>
+        <td>{{ o.get_status_display }}</td><td class="num">{{ o.total|price }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="mx-empty">No orders for these filters.</p>{% endif %}
+  </div>
+  <div class="mx-card"><h3>Low stock <small style="text-transform:none;letter-spacing:0;">(3 or fewer, ignores filters)</small></h3>
+    {% if m.live.low_stock %}
+    <table><tbody>{% for p in m.live.low_stock %}<tr>
+      <td><a href="{% url 'admin:catalog_product_change' p.pk %}">{{ p.name }}</a></td>
+      <td class="num">{% if p.stock_quantity == 0 %}<b style="color:#cf222e">Out of stock</b>{% else %}{{ p.stock_quantity }} left{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="mx-empty">Nothing running low.</p>{% endif %}
+  </div>
+</div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "admin/index.html" %}
+
+{% block content %}
+{% if request.user.is_superuser %}
+<p style="margin:0 0 18px;">
+  <a href="{% url 'admin_metrics' %}" class="button default" style="display:inline-block;padding:10px 18px;text-decoration:none;font-weight:700;">
+    &#128202; Sales &amp; store metrics
+  </a>
+</p>
+{% endif %}
+{{ block.super }}
+{% endblock %}
