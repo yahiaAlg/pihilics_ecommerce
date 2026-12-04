@@ -58,7 +58,26 @@
     </div>
     <div class="nav-right">
       <a href="{% url 'catalog:search' %}" class="icon-link" aria-label="Search"><i class='bx bx-search'></i></a>
-      <a href="{% url 'accounts:account' %}" class="icon-link" aria-label="Account"><i class='bx bx-user'></i></a>
+      {% if user.is_authenticated %}
+      <div class="nav-account">
+        <a href="{% url 'accounts:account' %}" class="icon-link nav-account-toggle is-auth" aria-label="My account" aria-haspopup="true">
+          <i class='bx bxs-user-circle'></i>
+          <span class="nav-account-name">{{ user.first_name|default:user.get_username }}</span>
+        </a>
+        <div class="nav-account-menu" role="menu">
+          <div class="nav-account-head">Signed in as<strong>{{ user.get_username }}</strong></div>
+          <a href="{% url 'accounts:account' %}" role="menuitem"><i class='bx bx-user'></i>My Account</a>
+          <a href="{% url 'orders:order_list' %}" role="menuitem"><i class='bx bx-package'></i>My Orders</a>
+          {% if user.is_staff %}<a href="/admin/" role="menuitem"><i class='bx bx-cog'></i>Admin</a>{% endif %}
+          <form method="post" action="{% url 'accounts:logout' %}">
+            {% csrf_token %}
+            <button type="submit" role="menuitem"><i class='bx bx-log-out'></i>Log Out</button>
+          </form>
+        </div>
+      </div>
+      {% else %}
+      <a href="{% url 'accounts:login' %}" class="icon-link nav-signin" aria-label="Sign in"><i class='bx bx-user'></i><span>Sign In</span></a>
+      {% endif %}
       <a href="{% url 'catalog:wishlist' %}" class="icon-link" aria-label="Wishlist"><i class='bx bx-heart'></i><span class="badge" data-wish-count{% if not header_wishlist_count %} style="display:none"{% endif %}>{{ header_wishlist_count }}</span></a>
       <a href="{% url 'catalog:compare' %}" class="icon-link" aria-label="Compare"><i class='bx bx-git-compare'></i><span class="badge" data-compare-count{% if not header_compare_count %} style="display:none"{% endif %}>{{ header_compare_count }}</span></a>
       <a href="{% url 'cart:cart_detail' %}" class="icon-link cart-link" aria-label="Cart"><i class='bx bx-cart'></i><span class="badge" data-cart-count{% if not header_cart_count %} style="display:none"{% endif %}>{{ header_cart_count }}</span></a>
@@ -80,10 +99,30 @@
     <a href="{% url 'content:story_list' %}">Stories</a>
     <a href="{% url 'content:support' %}">Support</a>
     <a href="{% url 'support:contact' %}">Contact</a>
-    <a href="{% url 'accounts:account' %}">Account</a>
+    {% if user.is_authenticated %}
+    <a href="{% url 'accounts:account' %}">My Account</a>
+    <a href="{% url 'orders:order_list' %}">My Orders</a>
+    <form method="post" action="{% url 'accounts:logout' %}" class="mm-logout">
+      {% csrf_token %}
+      <button type="submit">Log Out</button>
+    </form>
+    {% else %}
+    <a href="{% url 'accounts:login' %}">Sign In</a>
+    <a href="{% url 'accounts:register' %}">Create Account</a>
+    {% endif %}
     <div class="mm-foot">
-      <a href="{% url 'cart:cart_detail' %}" class="btn-volt btn-sm">Cart</a>
-      <a href="{% url 'catalog:wishlist' %}" class="btn-ghost btn-sm">Wishlist</a>
+      <a href="{% url 'cart:cart_detail' %}" class="mm-tile mm-tile-primary" aria-label="Cart">
+        <span class="mm-ico"><i class='bx bx-cart'></i>{% if header_cart_count %}<span class="mm-badge">{{ header_cart_count }}</span>{% endif %}</span>
+        <span class="mm-label">Cart</span>
+      </a>
+      <a href="{% url 'catalog:wishlist' %}" class="mm-tile" aria-label="Wishlist">
+        <span class="mm-ico"><i class='bx bx-heart'></i>{% if header_wishlist_count %}<span class="mm-badge">{{ header_wishlist_count }}</span>{% endif %}</span>
+        <span class="mm-label">Wishlist</span>
+      </a>
+      <a href="{% url 'catalog:compare' %}" class="mm-tile" aria-label="Compare">
+        <span class="mm-ico"><i class='bx bx-git-compare'></i>{% if header_compare_count %}<span class="mm-badge">{{ header_compare_count }}</span>{% endif %}</span>
+        <span class="mm-label">Compare</span>
+      </a>
     </div>
   </div>
 
@@ -160,7 +199,7 @@
           <a href="{% url 'content:privacy' %}">Privacy</a>
           <a href="{% url 'content:terms' %}">Terms</a>
           <a href="{% url 'support:contact' %}">Contact</a>
-          <a href="{% url 'accounts:login' %}">Sign In</a>
+          {% if user.is_authenticated %}<a href="{% url 'accounts:account' %}">My Account</a>{% else %}<a href="{% url 'accounts:login' %}">Sign In</a>{% endif %}
         </div>
       </div>
     </div>
