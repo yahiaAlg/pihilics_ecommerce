@@ -298,7 +298,18 @@ def order_list_view(request):
     orders = Order.objects.filter(user=request.user)
     if form.is_valid() and form.cleaned_data["status"] not in ("", "all"):
         orders = orders.filter(status=form.cleaned_data["status"])
-    return render(request, "orders/order_list.html", {"orders": orders, "form": form})
+    # The same page also lists the customer's service appointments
+    # (?view=services), so "My Orders" covers everything they have with us.
+    view = "services" if request.GET.get("view") == "services" else "orders"
+    service_bookings = request.user.service_bookings.select_related(
+        "product", "dealer", "service_tier", "garage_entry"
+    )
+    return render(request, "orders/order_list.html", {
+        "orders": orders, "form": form, "view": view,
+        "service_bookings": service_bookings,
+        "orders_count": Order.objects.filter(user=request.user).count(),
+        "services_count": service_bookings.count(),
+    })
 
 
 def order_payment_view(request, reference):

@@ -130,6 +130,7 @@
             {% endfor %}
           </div>
           {% if garage_entries %}<a href="{% url 'bookings:service_booking' %}" class="btn-line" style="margin-top:14px">Book a Service <i class="bx bx-right-arrow-alt"></i></a>{% endif %}
+          <a href="{% url 'orders:order_list' %}?view=services" class="btn-line" style="margin-top:14px">View All Services <i class="bx bx-right-arrow-alt"></i></a>
         </div>
 
         <!-- Wishlist -->

@@ -1,23 +1,55 @@
 {% extends "base.html" %}
-{% load catalog_extras orders_extras %}
+{% load catalog_extras orders_extras bookings_extras %}
 {% block title %}Orders — {{ site_name }}{% endblock %}
 {% block meta_description %}Your order history and tracking.{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div class="container-x">
-    <div class="eyebrow">Order History</div>
+    <div class="eyebrow">{% if view == "services" %}Service History{% else %}Order History{% endif %}</div>
     <h1 class="section-title">My Orders</h1>
     <div class="breadcrumb">
       <a href="{% url 'content:home' %}">Home</a><span class="sep">/</span>
       <a href="{% url 'accounts:account' %}">Account</a><span class="sep">/</span>
-      <span>Orders</span>
+      <span>{% if view == "services" %}Services{% else %}Orders{% endif %}</span>
     </div>
   </div>
 </section>
 
 <section class="section tight">
   <div class="container-x">
+    <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap;border-bottom:1px solid var(--line-light);padding-bottom:20px">
+      <a href="{% url 'orders:order_list' %}" class="btn-{% if view == 'orders' %}dark active{% else %}outline{% endif %}"><i class="bx bx-package"></i>Orders ({{ orders_count }})</a>
+      <a href="{% url 'orders:order_list' %}?view=services" class="btn-{% if view == 'services' %}dark active{% else %}outline{% endif %}"><i class="bx bx-wrench"></i>Services ({{ services_count }})</a>
+    </div>
+
+    {% if view == "services" %}
+    <div id="servicesList">
+      {% for booking in service_bookings %}
+      <div class="order-card">
+        <div class="order-card-header">
+          <div><h4>{{ booking.service_tier.get_name_display }}</h4><div class="order-date">{{ booking.date|date:"N j, Y" }} &middot; {{ booking.get_time_slot_display }}</div></div>
+          <span class="order-status-badge {{ booking.status|booking_status_class }}">{{ booking.get_status_display }}</span>
+        </div>
+        <div class="order-items-list">
+          <div class="order-item-mini"><span>{{ booking.product.name }}{% if booking.garage_entry.vin %} &middot; VIN {{ booking.garage_entry.vin }}{% endif %}</span></div>
+          <div class="order-item-mini"><span>{{ booking.dealer.name }}</span></div>
+        </div>
+        <div class="order-card-footer">
+          <a href="{% url 'bookings:service_confirmation' pk=booking.pk %}" class="btn-outline btn-sm"><i class="bx bx-detail"></i>Details</a>
+          <div class="total">{{ booking.service_tier.price|price }}</div>
+        </div>
+      </div>
+      {% empty %}
+      <div class="empty-state">
+        <i class="bx bx-wrench"></i>
+        <h3>No services booked yet</h3>
+        <p>Service appointments are available for motorcycles you bought from us.</p>
+        <a href="{% url 'bookings:service_booking' %}" class="btn-volt">Book a Service</a>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
     {# FLAGGED DECISION: the static mockup's filter bar only has All/Processing/ #}
     {# Shipped/Delivered buttons — its demo data (js/data.js) never included a #}
     {# cancelled order, so a 4th button was never needed there. The real #}
@@ -76,6 +108,7 @@
       {% endfor %}
       {% endif %}
     </div>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

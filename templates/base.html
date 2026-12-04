@@ -68,6 +68,7 @@
           <div class="nav-account-head">Signed in as<strong>{{ user.get_username }}</strong></div>
           <a href="{% url 'accounts:account' %}" role="menuitem"><i class='bx bx-user'></i>My Account</a>
           <a href="{% url 'orders:order_list' %}" role="menuitem"><i class='bx bx-package'></i>My Orders</a>
+          <a href="{% url 'orders:order_list' %}?view=services" role="menuitem"><i class='bx bx-wrench'></i>My Services</a>
           {% if user.is_staff %}<a href="/admin/" role="menuitem"><i class='bx bx-cog'></i>Admin</a>{% endif %}
           <form method="post" action="{% url 'accounts:logout' %}">
             {% csrf_token %}
@@ -102,6 +103,7 @@
     {% if user.is_authenticated %}
     <a href="{% url 'accounts:account' %}">My Account</a>
     <a href="{% url 'orders:order_list' %}">My Orders</a>
+    <a href="{% url 'orders:order_list' %}?view=services">My Services</a>
     <form method="post" action="{% url 'accounts:logout' %}" class="mm-logout">
       {% csrf_token %}
       <button type="submit">Log Out</button>
