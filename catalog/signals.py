@@ -22,9 +22,10 @@ doesn't go through that helper.
 
 from django.contrib.auth.signals import user_logged_in
 from django.db import transaction
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
-from .models import Compare, Wishlist
+from .models import Compare, Review, Wishlist
 
 
 @receiver(user_logged_in)
@@ -77,3 +78,20 @@ def merge_guest_compare_into_account(sender, request, user, **kwargs):
                 guest_item.save()
                 slots_left -= 1
         guest_compare.delete()
+
+
+@receiver(post_save, sender=Review)
+@receiver(post_delete, sender=Review)
+def refresh_product_rating(sender, instance, **kwargs):
+    """
+    Keeps Product.rating_cached / review_count_cached in step with the
+    approved reviews: posting, editing, hiding (is_approved) or deleting a
+    review all land here, whichever side triggered it (storefront, admin
+    list_editable, a shell). Those cached columns feed the product cards,
+    the featured-products ordering and the compare page.
+    """
+    from .models import Product
+
+    product = Product.objects.filter(pk=instance.product_id).first()
+    if product is not None:  # None when the whole product is being deleted (cascade)
+        product.refresh_rating_cache()

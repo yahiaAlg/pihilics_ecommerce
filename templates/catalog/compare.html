@@ -87,7 +87,7 @@
             {% for product in products %}<td class="{% if key in differing_specs %}diff-highlight{% endif %}">{{ product|get_spec:key|default:"—" }}</td>{% endfor %}
           </tr>
           {% endfor %}
-          <tr><td>Rating</td>{% for product in products %}<td>{% star_rating product.average_rating ".9rem" %} {{ product.average_rating }}</td>{% endfor %}</tr>
+          <tr><td>Rating</td>{% for product in products %}<td>{% star_rating product.average_rating ".9rem" %} {% if product.review_count_cached %}{{ product.average_rating|floatformat:1 }}{% else %}&ndash;{% endif %}</td>{% endfor %}</tr>
           <tr><td>Reviews</td>{% for product in products %}<td>{{ product.review_count_cached }}</td>{% endfor %}</tr>
           <tr><td>Availability</td>{% for product in products %}<td class="product-card-availability {{ product.availability_css_class }}">{{ product.availability_status.label }}</td>{% endfor %}</tr>
           <tr>

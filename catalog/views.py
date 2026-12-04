@@ -31,13 +31,16 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from cart.utils import add_item_to_cart, get_cart
 from core.models import CheckoutSettings
 
 from .forms import AccessoryFilterForm, MotorcycleFilterForm, ReviewForm, SearchForm
-from .models import Category, Product, ProductType, VariantOption
+from orders.models import OrderStatus
+
+from .models import Category, Product, ProductType, Review, VariantOption
 from .utils import (
     filter_and_sort_products,
     get_compare,
@@ -155,9 +158,13 @@ def product_detail_view(request, slug):
         ra.accessory for ra in product.recommended_accessories.all() if ra.accessory.is_active
     ] if product.is_motorcycle else []
 
-    review_form = ReviewForm()
+    my_review = (
+        product.reviews.filter(user=request.user).first() if request.user.is_authenticated else None
+    )
+    review_form = ReviewForm(instance=my_review)
 
     return render(request, "catalog/product_detail.html", {
+        "my_review": my_review,
         "product": product,
         "related_products": related,
         "recommended_accessories": recommended_accessories,
@@ -182,27 +189,47 @@ def product_detail_view(request, slug):
 @login_required
 def review_submit_view(request, slug):
     """
-    Spec 6.4 "Write a Review" — now a real, persisted submission (fixing
-    11.3.13's no-op). Edge case 15.1: allowed even from a customer who
-    never purchased the product; `is_verified_purchase` is set from the
-    customer's own order history rather than left to the submitter.
+    Spec 6.4 "Write a Review" -- the rating mechanism. One review per
+    customer per product: posting again edits the existing one rather than
+    stacking up ratings (so nobody can inflate a score). A bare star rating
+    is enough; title and comment are optional. `is_verified_purchase` comes
+    from the customer's own non-cancelled orders, never from the submitter.
+    The product's cached average/count refresh via catalog.signals.
     """
     product = get_object_or_404(Product, slug=slug, is_active=True)
     if request.method != "POST":
         return redirect("catalog:product_detail", slug=slug)
 
-    form = ReviewForm(request.POST)
+    existing = Review.objects.filter(product=product, user=request.user).first()
+    form = ReviewForm(request.POST, instance=existing)
     if form.is_valid():
         review = form.save(commit=False)
         review.product = product
         review.user = request.user
         review.author_name = request.user.get_full_name() or request.user.username
-        review.is_verified_purchase = product.order_items.filter(order__user=request.user).exists()
+        review.is_verified_purchase = product.order_items.filter(
+            order__user=request.user
+        ).exclude(order__status=OrderStatus.CANCELLED).exists()
         review.save()
-        messages.success(request, "Thank you — your review has been posted.")
+        messages.success(
+            request, "Your review has been updated." if existing else "Thank you — your rating has been posted."
+        )
     else:
-        messages.error(request, "Please correct the errors in your review.")
-    return redirect("catalog:product_detail", slug=slug)
+        for field_errors in form.errors.values():
+            for error in field_errors:
+                messages.error(request, error)
+    return redirect(f"{reverse('catalog:product_detail', kwargs={'slug': slug})}#reviews")
+
+
+@login_required
+@require_POST
+def review_delete_view(request, slug):
+    """Lets a customer withdraw their own review (and so their rating)."""
+    product = get_object_or_404(Product, slug=slug)
+    deleted, _ = Review.objects.filter(product=product, user=request.user).delete()
+    if deleted:
+        messages.success(request, "Your review has been removed.")
+    return redirect(f"{reverse('catalog:product_detail', kwargs={'slug': slug})}#reviews")
 
 
 def compare_view(request):

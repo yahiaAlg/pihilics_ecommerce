@@ -2,6 +2,20 @@
 {% load catalog_extras %}
 {% block title %}{{ product.name }} — {{ site_name }}{% endblock %}
 
+{% block extra_head %}
+<style>
+  .rating-summary { display:flex; align-items:center; gap:10px; margin-bottom:16px; color:#999; font-size:.85rem; text-decoration:none; width:fit-content; }
+  .rating-summary:hover span { color:#0B0B0B; text-decoration:underline; }
+  .rate-box { margin-top:30px; max-width:480px; }
+  .star-picker { display:inline-flex; flex-direction:row-reverse; justify-content:flex-end; gap:2px; font-size:2rem; }
+  .star-picker input { position:absolute; opacity:0; pointer-events:none; }
+  .star-picker label { cursor:pointer; color:#cfcfc8; line-height:1; transition:color .12s; }
+  .star-picker label:hover, .star-picker label:hover ~ label, .star-picker input:checked ~ label { color:#F2E900; filter:drop-shadow(0 0 0 #0B0B0B); }
+  .star-picker input:focus-visible + label { outline:2px solid #0B0B0B; outline-offset:2px; }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+</style>
+{% endblock %}
+
 {% block content %}
 <section class="page-header" style="padding:100px 0 30px">
   <div class="container-x">
@@ -28,10 +42,14 @@
       <div class="product-info">
         <div class="eyebrow">{{ product.category.name }}</div>
         <h1>{{ product.name }}</h1>
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+        <a href="#reviews" data-open-tab="reviews" class="rating-summary" title="See reviews and rate this product">
           {% star_rating product.average_rating "1rem" %}
-          <span style="font-size:.85rem;color:#999">{{ product.average_rating }} ({{ product.review_count_cached }} reviews)</span>
-        </div>
+          {% if product.review_count_cached %}
+          <span>{{ product.average_rating|floatformat:1 }} ({{ product.review_count_cached }} review{{ product.review_count_cached|pluralize }})</span>
+          {% else %}
+          <span>No ratings yet &mdash; be the first to rate</span>
+          {% endif %}
+        </a>
         <p style="color:#555;line-height:1.6;margin-bottom:20px">{{ product.description }}</p>
         <div class="price">{{ product.price|price }}{% if product.old_price %}<span class="old">{{ product.old_price|price }}</span>{% endif %}</div>
         <div style="display:flex;gap:8px;margin-bottom:24px;flex-wrap:wrap">
@@ -195,11 +213,12 @@
     </div>
 
     <div class="product-tab-content" id="tab-reviews">
+      <div id="reviews"></div>
       <div style="display:flex;gap:30px;margin-bottom:30px;flex-wrap:wrap;align-items:center">
         <div style="text-align:center">
-          <div style="font-size:3rem;font-weight:800">{{ product.average_rating }}</div>
+          <div style="font-size:3rem;font-weight:800">{% if product.review_count_cached %}{{ product.average_rating|floatformat:1 }}{% else %}&ndash;{% endif %}</div>
           {% star_rating product.average_rating "1.2rem" %}
-          <div style="font-size:.82rem;color:#999;margin-top:4px">{{ reviews|length }} review{{ reviews|length|pluralize }}</div>
+          <div style="font-size:.82rem;color:#999;margin-top:4px">{{ product.review_count_cached }} review{{ product.review_count_cached|pluralize }}</div>
         </div>
         <div style="flex:1;min-width:200px">
           {% for star, data in rating_breakdown.items %}
@@ -217,37 +236,40 @@
         <div class="review-card">
           <div class="review-header">
             <div class="review-avatar">{{ review.author_name|first|upper }}</div>
-            <div><h5>{{ review.author_name }}{% if review.is_verified_purchase %} <i class="bx bxs-badge-check" title="Verified purchase"></i>{% endif %}</h5><div class="review-date">{{ review.created_at|date:"M j, Y" }}</div></div>
+            <div><h5>{{ review.author_name }}{% if review.is_verified_purchase %} <i class="bx bxs-badge-check" title="Verified purchase"></i>{% endif %}</h5><div class="review-date">{{ review.created_at|date:"M j, Y" }}{% if review.user_id and review.user_id == user.id %} &middot; <b>Your review</b>{% endif %}</div></div>
             <div style="margin-left:auto">{% star_rating review.rating ".9rem" %}</div>
           </div>
-          <h4>{{ review.title }}</h4>
-          <p>{{ review.body }}</p>
+          {% if review.title %}<h4>{{ review.title }}</h4>{% endif %}
+          {% if review.body %}<p>{{ review.body }}</p>{% endif %}
         </div>
         {% empty %}
         <p style="color:#999;text-align:center;padding:30px">No reviews yet. Be the first to review this product.</p>
         {% endfor %}
       </div>
 
-      {# No reference markup exists for a real review submission (the static build's "Write a Review" only ever showed a toast) — this is the real, persisted form catalog.forms.ReviewForm/review_submit_view were built for. #}
-      <div style="margin-top:30px;max-width:480px">
+      <div class="rate-box">
         {% if user.is_authenticated %}
-        <details>
-          <summary class="btn-outline" style="cursor:pointer;display:inline-flex;align-items:center;gap:8px"><i class="bx bx-pencil"></i>Write a Review</summary>
-          <form method="post" action="{% url 'catalog:review_submit' slug=product.slug %}" style="margin-top:16px;display:flex;flex-direction:column;gap:12px">
-            {% csrf_token %}
-            <label>Rating
-              <select name="rating" required>
-                {% for value, label in review_form.fields.rating.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-              </select>
-            </label>
-            <label>Title<input type="text" name="title" maxlength="200" required></label>
-            <label>Review<textarea name="body" rows="4" required></textarea></label>
-            <button type="submit" class="btn-volt btn-sm" style="align-self:flex-start">Submit Review</button>
-          </form>
-        </details>
+        <h4 style="font-weight:800;margin:0 0 4px">{% if my_review %}Your rating{% else %}Rate this product{% endif %}</h4>
+        <p style="color:#999;font-size:.85rem;margin:0 0 14px">{% if my_review %}You can change your rating or comment at any time.{% else %}Pick a star rating &mdash; adding a comment is optional.{% endif %}</p>
+        <form method="post" action="{% url 'catalog:review_submit' slug=product.slug %}" style="display:flex;flex-direction:column;gap:12px">
+          {% csrf_token %}
+          <div class="star-picker" role="radiogroup" aria-label="Your rating">
+            {% for value, label in review_form.fields.rating.choices %}
+            <input type="radio" name="rating" id="rate-{{ value }}" value="{{ value }}" required {% if my_review.rating == value %}checked{% endif %}>
+            <label for="rate-{{ value }}" title="{{ label }}"><i class="bx bxs-star"></i><span class="sr-only">{{ label }}</span></label>
+            {% endfor %}
+          </div>
+          <label>Title (optional)<input type="text" name="title" maxlength="150" value="{{ my_review.title }}"></label>
+          <label>Comment (optional)<textarea name="body" rows="4">{{ my_review.body }}</textarea></label>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <button type="submit" class="btn-volt btn-sm">{% if my_review %}Update Review{% else %}Submit Rating{% endif %}</button>
+            {% if my_review %}<button type="submit" form="reviewDeleteForm" class="btn-outline btn-sm">Remove my review</button>{% endif %}
+          </div>
+        </form>
+        {% if my_review %}<form id="reviewDeleteForm" method="post" action="{% url 'catalog:review_delete' slug=product.slug %}">{% csrf_token %}</form>{% endif %}
         {% else %}
         <p style="color:#999">
-          <a href="{% url 'accounts:login' %}?next={{ request.path }}">Log in</a> to write a review.
+          <a href="{% url 'accounts:login' %}?next={{ request.path }}%23reviews">Log in</a> to rate this product.
         </p>
         {% endif %}
       </div>
@@ -298,4 +320,26 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  /* Header stars -> Reviews tab (also used after posting a review: #reviews). */
+  (function () {
+    function openReviews() {
+      var tab = document.querySelector('.product-tab[data-tab="reviews"]');
+      if (!tab) return;
+      tab.click();
+      var target = document.getElementById('reviews') || tab;
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    document.addEventListener('click', function (e) {
+      var link = e.target.closest('[data-open-tab="reviews"]');
+      if (link) { e.preventDefault(); history.replaceState(null, '', '#reviews'); openReviews(); }
+    });
+    document.addEventListener('DOMContentLoaded', function () {
+      if (location.hash === '#reviews') openReviews();
+    });
+  })();
+</script>
 {% endblock %}

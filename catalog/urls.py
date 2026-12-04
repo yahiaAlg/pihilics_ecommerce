@@ -22,6 +22,7 @@ urlpatterns = [
     path("accessories/", views.accessories_view, name="accessories"),
     path("products/<slug:slug>/", views.product_detail_view, name="product_detail"),
     path("products/<slug:slug>/review/", views.review_submit_view, name="review_submit"),
+    path("products/<slug:slug>/review/delete/", views.review_delete_view, name="review_delete"),
     path("compare/", views.compare_view, name="compare"),
     path("compare/toggle/", views.compare_toggle_view, name="compare_toggle"),
     path("compare/clear/", views.compare_clear_view, name="compare_clear"),

@@ -115,9 +115,11 @@ class ReviewForm(forms.ModelForm):
     rating = forms.TypedChoiceField(
         choices=[(i, f"{i} Star{'s' if i != 1 else ''}") for i in range(5, 0, -1)],
         coerce=int,
+        error_messages={"required": "Please choose a star rating."},
     )
 
     class Meta:
         model = Review
         fields = ["rating", "title", "body"]
+        # Title and comment are optional: a bare star rating is a valid review.
         widgets = {"body": forms.Textarea(attrs={"rows": 4})}

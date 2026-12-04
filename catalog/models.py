@@ -2,6 +2,7 @@ import os
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils.text import slugify
 
@@ -295,11 +296,24 @@ class Product(models.Model):
     @property
     def average_rating(self):
         """Mean of approved reviews, falling back to rating_cached (spec 6.4, 10.3)."""
-        approved = self.reviews.filter(is_approved=True)
-        count = approved.count()
-        if not count:
-            return self.rating_cached
-        return round(sum(r.rating for r in approved) / count, 2)
+        return self.rating_cached
+
+    def refresh_rating_cache(self):
+        """
+        Recomputes rating_cached / review_count_cached from the approved
+        reviews. Called by catalog.signals whenever a Review is saved or
+        deleted, so product cards, sorting and the detail page always agree.
+        Uses a queryset update() so it never fires Product's own signals.
+        """
+        from decimal import Decimal
+
+        from django.db.models import Avg, Count
+
+        agg = self.reviews.filter(is_approved=True).aggregate(avg=Avg("rating"), n=Count("id"))
+        count = agg["n"] or 0
+        average = Decimal(str(round(float(agg["avg"]), 2))) if count else Decimal("0")
+        Product.objects.filter(pk=self.pk).update(rating_cached=average, review_count_cached=count)
+        self.rating_cached, self.review_count_cached = average, count
 
 
 class ProductColor(models.Model):
@@ -456,14 +470,15 @@ class Review(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="reviews"
     )
     author_name = models.CharField(max_length=100)
-    rating = models.PositiveSmallIntegerField()
-    title = models.CharField(max_length=150)
-    body = models.TextField()
+    rating = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    title = models.CharField(max_length=150, blank=True)
+    body = models.TextField(blank=True)
     is_approved = models.BooleanField(default=True)
     is_verified_purchase = models.BooleanField(
         default=False, help_text="Set true when the reviewer actually purchased this product (spec 15.1)."
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-created_at"]
