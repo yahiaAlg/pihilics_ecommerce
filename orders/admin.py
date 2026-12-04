@@ -31,6 +31,7 @@ on an email that was never sent.
 """
 
 from django.contrib import admin, messages
+from django.db import transaction
 from django.utils.html import format_html
 
 from core.emails import is_seller
@@ -43,6 +44,7 @@ from .models import (
     PaymentProof,
     PaymentProofStatus,
     ShipmentEvent,
+    ShipmentStage,
 )
 
 ORDER_READONLY_FIELDS = (
@@ -195,17 +197,82 @@ class OrderAdmin(admin.ModelAdmin):
             )
 
     def save_formset(self, request, form, formset, change):
+        # Snapshot the "before" of every tracking row *before* super() saves
+        # the form and overwrites the instances with the new values.
+        if formset.model is ShipmentEvent:
+            before = {
+                sub.instance.pk: dict(sub.initial)
+                for sub in formset.forms if sub.instance.pk
+            }
         super().save_formset(request, form, formset, change)
-        if is_seller(request.user) and formset.model is ShipmentEvent and formset.has_changed():
-            lines = []
-            for sub in formset.forms:
-                if sub.has_changed() and sub.instance.pk:
-                    lines.append(f"{sub.instance.get_stage_display()}: "
-                                 + ", ".join(sub.changed_data))
-            if lines:
-                notify_seller_order_action(
-                    form.instance, request.user, "Shipment tracking updated — " + "; ".join(lines),
-                )
+        if formset.model is not ShipmentEvent or not formset.has_changed():
+            return
+        order = form.instance
+        lines = self._tracking_change_lines(formset, before)
+        if not lines:
+            return
+        # Customer: told about *every* tracking edit (stage, carrier, tracking
+        # number, date/time, completed, order, added/removed rows). If the
+        # status changed in this same save, the status mail (sent on commit)
+        # carries these lines instead of a second email.
+        if getattr(order, "_status_mail_queued", False):
+            order._tracking_change_lines = lines
+        else:
+            from .notifications import send_shipment_update
+
+            transaction.on_commit(lambda: send_shipment_update(order, lines))
+        if is_seller(request.user):
+            notify_seller_order_action(
+                order, request.user, "Shipment tracking updated — " + "; ".join(lines),
+            )
+
+    @staticmethod
+    def _tracking_change_lines(formset, before):
+        """Human-readable list of what really changed in the tracking table (old -> new)."""
+        from django.utils import timezone
+
+        stages = dict(ShipmentStage.choices)
+
+        def fmt(field, value):
+            if field == "occurred_at":
+                if not value:
+                    return "—"
+                return timezone.localtime(value).strftime("%d %b %Y, %H:%M UTC")
+            if field == "is_complete":
+                return "Completed" if value else "Pending"
+            if field == "stage":
+                return stages.get(value, value)
+            return str(value) if value not in (None, "") else "—"
+
+        def norm(field, value):
+            if field == "occurred_at" and value:
+                return value.replace(microsecond=0)
+            if field in ("carrier", "tracking_number", "occurred_at"):
+                return value or None
+            return value
+
+        labels = {
+            "stage": "Stage", "carrier": "Carrier", "tracking_number": "Tracking number",
+            "occurred_at": "Date & time", "is_complete": "Status", "sort_order": "Position in timeline",
+        }
+        lines = []
+        for ev in formset.new_objects:
+            lines.append(f"Stage added: {ev.get_stage_display()}")
+        for ev in formset.deleted_objects:
+            lines.append(f"Stage removed: {ev.get_stage_display()}")
+        for sub in formset.forms:
+            ev = sub.instance
+            old = before.get(ev.pk)
+            if not old or ev in formset.deleted_objects or not hasattr(sub, "cleaned_data"):
+                continue
+            name = stages.get(old.get("stage", ev.stage), ev.get_stage_display())
+            for field, label in labels.items():
+                if field not in sub.cleaned_data:
+                    continue
+                o, n = norm(field, old.get(field)), norm(field, sub.cleaned_data[field])
+                if o != n:
+                    lines.append(f"{name} — {label}: {fmt(field, o)} → {fmt(field, n)}")
+        return lines
 
     @admin.action(description="Cancel selected orders (restores stock)")
     def cancel_selected_orders(self, request, queryset):

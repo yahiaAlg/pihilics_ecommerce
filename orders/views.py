@@ -467,7 +467,7 @@ def order_track_view(request, reference):
     # Order, and are blank until it ships — surface the first event that
     # actually has them rather than assuming (as the mockup's data did) that
     # they always exist.
-    carrier_event = next((e for e in events if e.carrier and e.tracking_number), None)
+    carrier_event = next((e for e in events if e.carrier or e.tracking_number), None)
 
     return render(request, "orders/order_track.html", {
         "order": order, "events": events, "carrier_event": carrier_event,

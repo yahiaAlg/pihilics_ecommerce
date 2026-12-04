@@ -1,0 +1,22 @@
+{% extends "emails/base_email.html" %}
+{% load catalog_extras %}
+
+{% block eyebrow_text %}Shipping Update{% endblock %}
+
+{% block content %}
+<p style="margin:0 0 4px;font-size:22px;font-weight:800;">Hi {{ order.contact_first_name }},</p>
+<p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#444;">
+  There is news about your order <strong>{{ order.reference }}</strong>:
+</p>
+<ul style="margin:0 0 24px;padding-left:18px;font-size:14px;line-height:1.8;color:#0B0B0B;">
+  {% for line in lines %}<li>{{ line }}</li>{% endfor %}
+</ul>
+
+{% include "emails/_info_row.html" with label="Order" value=order.reference %}
+{% include "emails/_info_row.html" with label="Status" value=order.get_status_display %}
+{% if current_stage %}{% include "emails/_info_row.html" with label="Current stage" value=current_stage %}{% endif %}
+{% if carrier %}{% include "emails/_info_row.html" with label="Carrier" value=carrier %}{% endif %}
+{% if tracking_number %}{% include "emails/_info_row.html" with label="Tracking number" value=tracking_number %}{% endif %}
+
+{% include "emails/_button.html" with url=track_url label="Track Your Order" %}
+{% endblock %}

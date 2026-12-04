@@ -29,7 +29,7 @@
           {# the first event that carries them and is omitted while pending, #}
           {# rather than printing a stray bullet with empty values. #}
           {% if carrier_event %}
-          <div style="color:#999;font-size:.85rem">Carrier: {{ carrier_event.carrier }} • {{ carrier_event.tracking_number }}</div>
+          <div style="color:#999;font-size:.85rem">{% if carrier_event.carrier %}Carrier: {{ carrier_event.carrier }}{% endif %}{% if carrier_event.carrier and carrier_event.tracking_number %} • {% endif %}{% if carrier_event.tracking_number %}Tracking no. {{ carrier_event.tracking_number }}{% endif %}</div>
           {% else %}
           <div style="color:#999;font-size:.85rem">Carrier details available once your order ships.</div>
           {% endif %}

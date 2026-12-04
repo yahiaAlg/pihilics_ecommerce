@@ -84,6 +84,24 @@ def _customer_should_be_notified(order):
     return profile is None or profile.order_notifications_opt_in
 
 
+def _customer_email(order):
+    """The address the customer gave at checkout, falling back to their account email."""
+    return order.contact_email or (order.user.email if order.user_id else "") or order.guest_email
+
+
+def _shipment_details(order):
+    """Carrier / tracking number / furthest completed stage, read fresh from the DB."""
+    events = list(order.shipment_events.all())
+    carrier = next((e.carrier for e in reversed(events) if e.carrier), "")
+    number = next((e.tracking_number for e in reversed(events) if e.tracking_number), "")
+    done = [e for e in events if e.is_complete]
+    return {
+        "carrier": carrier,
+        "tracking_number": number,
+        "current_stage": done[-1].get_stage_display() if done else "",
+    }
+
+
 def send_order_confirmation(order):
     """Fired once, when the order is first placed — see orders/signals.py."""
     recipient = order.contact_email
@@ -110,13 +128,36 @@ def send_order_confirmation(order):
 
 def send_order_status_update(order):
     """Fired on every genuine status transition after placement — see orders/signals.py."""
+    recipient = _customer_email(order)
     if not _customer_should_be_notified(order):
+        logger.info("Status mail for %s skipped: customer opted out of order notifications", order.reference)
         return
+    if not recipient:
+        logger.warning("Status mail for %s skipped: no customer email on the order", order.reference)
+        return
+    order.refresh_from_db()  # the status (and tracking) as committed, not as held by the caller
     send_branded_email(
-        to=order.contact_email,
+        to=recipient,
         subject=f"Order {order.reference} — {order.get_status_display()}",
         template_name="order_status_update_customer",
-        context={"order": order, "track_url": _track_url(order)},
+        context={
+            "order": order, "track_url": _track_url(order), **_shipment_details(order),
+            "changes": getattr(order, "_tracking_change_lines", []),
+        },
+    )
+
+
+def send_shipment_update(order, lines):
+    """Staff updated tracking (stage reached / carrier / number) without changing the order status."""
+    recipient = _customer_email(order)
+    if not recipient or not lines or not _customer_should_be_notified(order):
+        return
+    order.refresh_from_db()
+    send_branded_email(
+        to=recipient,
+        subject=f"Order {order.reference} — Shipping Update",
+        template_name="shipment_update_customer",
+        context={"order": order, "lines": lines, "track_url": _track_url(order), **_shipment_details(order)},
     )
 
 
