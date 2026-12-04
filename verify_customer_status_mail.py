@@ -153,6 +153,48 @@ tbody = tp.content.decode()
 ok("tracking page reflects the edits (removed stage is gone)", tp.status_code == 200 and "Delivered" not in tbody, tp.status_code)
 ok("tracking page shows new date", "Dec. 3, 2026" in tbody and "9:30 AM" in tbody)
 
+print("\n=== STATUS FOLLOWS THE LATEST COMPLETED STAGE ===")
+def tick(order, client, stages, status=None):
+    page = client.get(f"/admin/orders/order/{order.pk}/change/")
+    data = formset_data(page, order, {st: {"is_complete": "True" if on else "False"} for st, on in stages.items()})
+    for k in [k for k, v in data.items() if k.endswith("-is_complete") and v == "False"]:
+        del data[k]
+    client.post(f"/admin/orders/order/{order.pk}/change/", {"status": status or order.status, **data})
+    order.refresh_from_db()
+
+order = fresh_order(customer); mail.outbox = []
+tick(order, bc, {"manufacturing": True, "quality_check": True, "shipped": True})
+ok("several steps ticked -> status Shipped", order.status == OrderStatus.SHIPPED, order.status)
+ok("customer got ONE mail, with the step changes", len(to_customer("")) == 1 and "Tracking changes" in html(to_customer("")[0]), [x.subject for x in mail.outbox])
+mail.outbox = []
+tick(order, sc, {"out_for_delivery": True, "delivered": True})
+ok("delivered ticked by commercial staff -> status Delivered", order.status == OrderStatus.DELIVERED, order.status)
+ok("customer mailed Delivered", len(to_customer("Delivered")) == 1, [x.subject for x in mail.outbox])
+tick(order, bc, {"delivered": False, "out_for_delivery": False})
+ok("un-ticking goes back to Shipped", order.status == OrderStatus.SHIPPED, order.status)
+tick(order, bc, {"shipped": False, "quality_check": False, "manufacturing": False})
+ok("nothing but Order Placed -> Processing", order.status == OrderStatus.PROCESSING, order.status)
+order = fresh_order(customer)
+tick(order, bc, {"manufacturing": True}, status=OrderStatus.DELIVERED)
+ok("a status picked by hand wins", order.status == OrderStatus.DELIVERED, order.status)
+order = fresh_order(customer); order.status = OrderStatus.CANCELLED; order.save(); mail.outbox = []
+tick(order, bc, {"shipped": True})
+ok("cancelled order is never revived", order.status == OrderStatus.CANCELLED, order.status)
+
+print("\n=== ADMIN CAN DELETE ORDERS; COMMERCIAL STAFF CANNOT ===")
+from catalog.models import Product as P
+order = fresh_order(customer)
+prod = order.items.first().product; stock_before = P.objects.get(pk=prod.pk).stock_quantity
+ok("seller gets 403 on delete", sc.get(f"/admin/orders/order/{order.pk}/delete/").status_code == 403)
+ok("admin sees delete page", bc.get(f"/admin/orders/order/{order.pk}/delete/").status_code == 200)
+r = bc.post(f"/admin/orders/order/{order.pk}/delete/", {"post": "yes"})
+ok("admin deletes the order", r.status_code == 302 and not Order.objects.filter(pk=order.pk).exists(), r.status_code)
+ok("its items and tracking went with it", not order.items.exists() and not order.shipment_events.exists())
+ok("stock of a processing order is restored", P.objects.get(pk=prod.pk).stock_quantity == stock_before + 1, (stock_before, P.objects.get(pk=prod.pk).stock_quantity))
+o1, o2 = fresh_order(customer), fresh_order(customer)
+r = bc.post("/admin/orders/order/", {"action": "delete_selected", "_selected_action": [o1.pk, o2.pk], "post": "yes"})
+ok("bulk delete works", not Order.objects.filter(pk__in=[o1.pk, o2.pk]).exists(), r.status_code)
+
 print("\n=== BULK CANCEL ACTION ===")
 order = fresh_order(customer); mail.outbox = []
 r = bc.post("/admin/orders/order/", {"action": "cancel_selected_orders", "_selected_action": [order.pk]})

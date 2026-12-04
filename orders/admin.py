@@ -72,6 +72,16 @@ class OrderItemInline(admin.TabularInline):
         return False
 
 
+STAGE_TO_STATUS = {
+    ShipmentStage.ORDER_PLACED: OrderStatus.PROCESSING,
+    ShipmentStage.MANUFACTURING: OrderStatus.PROCESSING,
+    ShipmentStage.QUALITY_CHECK: OrderStatus.PROCESSING,
+    ShipmentStage.SHIPPED: OrderStatus.SHIPPED,
+    ShipmentStage.OUT_FOR_DELIVERY: OrderStatus.SHIPPED,
+    ShipmentStage.DELIVERED: OrderStatus.DELIVERED,
+}
+
+
 class ShipmentEventInline(admin.TabularInline):
     model = ShipmentEvent
     extra = 0
@@ -160,8 +170,10 @@ class OrderAdmin(admin.ModelAdmin):
         return False
 
     def has_delete_permission(self, request, obj=None):
-        # Immutable financial record (BR-ORD-02); cancel instead of deleting.
-        return False
+        # Only a superuser (the store admin) may permanently delete an order
+        # (its items, tracking and payment proofs go with it). Commercial
+        # staff can cancel but never delete.
+        return request.user.is_superuser
 
     # -- seller (commercial) limited view ---------------------------------
 
@@ -208,8 +220,9 @@ class OrderAdmin(admin.ModelAdmin):
         if formset.model is not ShipmentEvent or not formset.has_changed():
             return
         order = form.instance
+        status_line = self._sync_status_with_tracking(order, form)
         lines = self._tracking_change_lines(formset, before)
-        if not lines:
+        if not lines and not status_line:
             return
         # Customer: told about *every* tracking edit (stage, carrier, tracking
         # number, date/time, completed, order, added/removed rows). If the
@@ -223,8 +236,31 @@ class OrderAdmin(admin.ModelAdmin):
             transaction.on_commit(lambda: send_shipment_update(order, lines))
         if is_seller(request.user):
             notify_seller_order_action(
-                order, request.user, "Shipment tracking updated — " + "; ".join(lines),
+                order, request.user,
+                "Shipment tracking updated — " + "; ".join(lines + ([status_line] if status_line else [])),
             )
+
+    @staticmethod
+    def _sync_status_with_tracking(order, form):
+        """
+        The order status follows the furthest *completed* tracking stage
+        (manufacturing / quality check -> Processing, shipped / out for
+        delivery -> Shipped, delivered -> Delivered), in both directions, so
+        ticking or un-ticking steps keeps the status truthful. Skipped when
+        the staff member picked a status by hand in the same submit, and a
+        cancelled order is never revived. Saving through order.save() fires
+        the normal customer status mail. Returns a description, or "".
+        """
+        if order.status == OrderStatus.CANCELLED or "status" in form.changed_data:
+            return ""
+        done = [e for e in order.shipment_events.all() if e.is_complete]
+        latest = done[-1].stage if done else ShipmentStage.ORDER_PLACED
+        target = STAGE_TO_STATUS.get(latest, OrderStatus.PROCESSING)
+        if target == order.status:
+            return ""
+        order.status = target
+        order.save(update_fields=["status", "updated_at"])
+        return f"Order status set to {order.get_status_display()} (latest completed stage: {ShipmentStage(latest).label})"
 
     @staticmethod
     def _tracking_change_lines(formset, before):

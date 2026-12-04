@@ -43,7 +43,7 @@ as a whole, not of any one line item.
 
 from django.db.models import F
 from django.db.models.functions import Greatest
-from django.db.models.signals import post_save, pre_save
+from django.db.models.signals import pre_delete, post_save, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
 
@@ -182,7 +182,12 @@ def send_order_mail(sender, instance, created, **kwargs):
 
     previous_status = getattr(instance, "_previous_status", None)
     if previous_status is not None and previous_status != instance.status:
-        notifications.send_order_status_update(instance)
+        # Marks this save so the admin doesn't also send a separate "shipping
+        # update" mail for tracking edits made in the same form submit.
+        instance._status_mail_queued = True
+        # Deferred to commit: the admin saves the tracking inline after the
+        # order, so the mail then carries the carrier / tracking number too.
+        transaction.on_commit(lambda: notifications.send_order_status_update(instance))
 
 
 @receiver(pre_save, sender=Order)
@@ -335,3 +340,18 @@ def apply_payment_proof_effects(sender, instance, created, **kwargs):
         order.payment_state = PaymentState.REJECTED
         order.save(update_fields=["payment_state"])
         notifications.send_payment_rejected(order, instance)
+
+
+@receiver(pre_delete, sender=Order)
+def restore_stock_on_deletion(sender, instance, **kwargs):
+    """
+    Deleting an order that is still Processing (goods never left) puts its
+    stock back, like a cancellation does. Shipped / delivered / already
+    cancelled orders are left alone (goods gone, or stock already restored).
+    """
+    if instance.status != OrderStatus.PROCESSING:
+        return
+    for item in instance.items.filter(product__isnull=False):
+        Product.objects.filter(pk=item.product_id).update(
+            stock_quantity=F("stock_quantity") + item.quantity
+        )
