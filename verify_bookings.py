@@ -167,11 +167,17 @@ ok("booking created with tier", sb.service_tier_id == tier.pk)
 ok("starts as requested", sb.status == BookingStatus.REQUESTED)
 m = next((x for x in mail.outbox if "New Service Appointment" in x.subject), None)
 ok("staff alert sent to admin + commercial team", m is not None and len(m.to) >= 2, m and m.to)
+ok("alert has admin quick link to the booking", f"/admin/bookings/servicebooking/{sb.pk}/change/" in dict((ct, b) for b, ct in m.alternatives)["text/html"])
 ok("alert shows VIN", e.vin in dict((ct, b) for b, ct in m.alternatives)["text/html"])
 r = u.get(r["Location"])
 html = r.content.decode()
 ok("confirmation renders with price", r.status_code == 200 and "DA" in html)
 ok("stranger blocked", Client().get(f"/bookings/service/{sb.pk}/confirmation/").status_code == 403)
+acct = u.get("/accounts/account/").content.decode()
+svc = acct.split('id="sec-services"')[1].split('id="sec-wishlist"')[0]
+ok("account has a My Services tab listing the new booking", 'data-section="services"' in acct and e.vin in svc and f"/bookings/service/{sb.pk}/confirmation/" in svc)
+other = Client(); other.force_login(get_user_model().objects.exclude(pk=amina.pk).filter(is_staff=False).first())
+ok("another customer's My Services does not show it", f"/bookings/service/{sb.pk}/confirmation/" not in other.get("/accounts/account/").content.decode())
 
 mail.outbox = []
 TestRideBooking.objects.filter(email="x@y.com").delete()

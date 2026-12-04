@@ -45,5 +45,6 @@
   {% if is_guest %}This is a guest visitor (no account).{% endif %}
 </p>
 
-{% if cart_admin_url %}{% include "emails/_button.html" with url=cart_admin_url label="View cart in admin" %}{% endif %}
+{% if event == "moved" and cart_admin_url %}{% include "emails/_button.html" with url=cart_admin_url label="View cart in admin" %}
+{% elif wishlist_admin_url %}{% include "emails/_button.html" with url=wishlist_admin_url label="View wishlist in admin" %}{% endif %}
 {% endblock %}

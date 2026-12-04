@@ -106,7 +106,7 @@ def logout_view(request):
 def account_view(request):
     """
     Spec 6.17: one page, several tabs — Profile, Garage, Orders,
-    Wishlist, Preferences, Addresses. Tab content is all gathered up
+    Services (the customer's own service bookings), Wishlist, Preferences, Addresses. Tab content is all gathered up
     front since the page doesn't reload between tabs.
 
     CORRECTION (djangofication pass): this view's previous docstring
@@ -131,6 +131,9 @@ def account_view(request):
         "addresses": request.user.addresses.all(),
         "garage_entries": request.user.garage_entries.select_related("product"),
         "recent_orders": request.user.orders.all()[:5],
+        "service_bookings": request.user.service_bookings.select_related(
+            "product", "dealer", "service_tier", "garage_entry"
+        )[:5],
         "wishlist_products": Product.objects.filter(pk__in=wishlist_ids, is_active=True),
     })
 

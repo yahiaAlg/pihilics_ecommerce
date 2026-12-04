@@ -228,6 +228,46 @@ m = next((x for x in mail.outbox if "Rating Removed" in x.subject), None)
 ok("removed rating -> staff mail", m is not None, m and m.subject)
 ok("removed mail keeps the withdrawn review text", "Broke after a week" in html(m))
 
+print("\n=== QUICK LINKS OPEN FOR THE COMMERCIAL TEAM ===")
+import re
+from datetime import timedelta
+from django.utils import timezone
+from dealers.models import Dealer
+cache.clear(); mail.outbox = []
+g = Client()
+g.post(reverse("catalog:wishlist_toggle"), {"product_id": prods[1].pk})
+g.post(reverse("catalog:wishlist_move_to_cart"), {"product_id": prods[1].pk})
+g.post(reverse("catalog:wishlist_toggle"), {"product_id": prods[0].pk})
+Review.objects.filter(product=rp, user=user).delete()
+rc.post(submit, {"rating": 5, "title": "Top", "body": "Love it"})
+Client().post("/bookings/test-ride/", {
+    "product": prods[0].pk if prods[0].is_motorcycle else Product.objects.filter(product_type="motorcycle", is_active=True).first().pk,
+    "dealer": Dealer.objects.filter(is_active=True).first().pk,
+    "date": str(timezone.localdate() + timedelta(days=60)), "time_slot": "morning",
+    "first_name": "Q", "last_name": "L", "email": "ql@example.com", "phone": "+1",
+    "license_number": "L7", "waiver_acknowledged": "on"})
+sc = Client(); sc.force_login(seller)
+checked = 0
+for m in mail.outbox:
+    if not any(k in m.subject for k in ("Wishlist", "Rating", "New Test Ride")):
+        continue
+    links = re.findall(r'href="([^"]*/admin/[^"]*)"', html(m))
+    ok("staff mail has an admin quick link: " + m.subject[:50], bool(links), links)
+    for link in links:
+        path = link.replace(settings.SITE_URL, "")
+        r = sc.get(path)
+        ok("  seller can open " + path, r.status_code == 200, r.status_code)
+        checked += 1
+ok("quick links were checked (wishlist x2, cart, review, test ride)", checked >= 5, checked)
+from support.models import ContactMessage, ContactDepartment
+mail.outbox = []
+cm = ContactMessage.objects.create(department=list(ContactDepartment.values)[0], name="QL", email="ql@example.com", subject="hi", message="hello")
+m = next((x for x in mail.outbox if "New Contact Message" in x.subject), None)
+ok("contact alert has admin quick link, and it opens for the admin", m is not None and f"/admin/support/contactmessage/{cm.pk}/change/" in html(m)
+   and bc.get(f"/admin/support/contactmessage/{cm.pk}/change/").status_code == 200)
+cm.delete()
+ok("order quick link opens for seller", sc.get(f"/admin/orders/order/{order.pk}/change/").status_code == 200)
+
 # cleanup
 order.items.all().delete(); order.delete()
 for u in (user, seller, boss): u.delete()

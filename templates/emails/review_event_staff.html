@@ -35,5 +35,5 @@
   Product average is now <strong>{{ new_average|floatformat:1 }}</strong> across {{ new_count }} review{{ new_count|pluralize }}.
 </p>
 
-{% if review_admin_url %}{% include "emails/_button.html" with url=review_admin_url label="Moderate review in admin" %}{% else %}{% include "emails/_button.html" with url=product_url label="View product reviews" %}{% endif %}
+{% if review_admin_url %}{% include "emails/_button.html" with url=review_admin_url label="Open review in admin" %}{% else %}{% include "emails/_button.html" with url=product_url label="View product reviews" %}{% endif %}
 {% endblock %}

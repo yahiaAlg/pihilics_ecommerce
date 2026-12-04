@@ -113,7 +113,7 @@ def notify_seller_order_action(order, user, summary, previous_status=None):
     )
 
 
-def notify_wishlist_event(request, event, products, cart=None):
+def notify_wishlist_event(request, event, products, cart=None, wishlist=None):
     """
     Admin + seller alert for a wishlist action: `event` is "added", "removed"
     or "moved" (wishlist -> cart, one or many `products`). Add/remove alerts
@@ -142,6 +142,9 @@ def notify_wishlist_event(request, event, products, cart=None):
         "cart_subtotal": cart.subtotal if cart else None,
         "cart_admin_url": (
             f"{settings.SITE_URL}{reverse('admin:cart_cart_change', args=[cart.pk])}" if cart else ""
+        ),
+        "wishlist_admin_url": (
+            f"{settings.SITE_URL}{reverse('admin:catalog_wishlist_change', args=[wishlist.pk])}" if wishlist else ""
         ),
         **(_customer_ctx(user) if user else {
             "customer_name": "Guest visitor", "customer_email": "", "customer_url": "",

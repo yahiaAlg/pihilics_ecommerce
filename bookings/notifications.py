@@ -21,6 +21,9 @@ mailing purposes, so _describe() below normalizes both into one shape
 the templates render from.
 """
 
+from django.conf import settings
+from django.urls import reverse
+
 from core.emails import send_branded_email, send_staff_email
 
 
@@ -45,6 +48,12 @@ def _describe(booking, booking_type):
     }
 
 
+def admin_booking_url(booking, booking_type):
+    """Deep link to the booking's admin change page (status dropdown lives there)."""
+    model = "testridebooking" if booking_type == "test_ride" else "servicebooking"
+    return f"{settings.SITE_URL}{reverse(f'admin:bookings_{model}_change', args=[booking.pk])}"
+
+
 def send_booking_received(booking, booking_type):
     """Fired once, when the booking is first created — see bookings/signals.py."""
     context = _describe(booking, booking_type)
@@ -58,7 +67,7 @@ def send_booking_received(booking, booking_type):
     send_staff_email(
         subject=f"New {context['booking_label']} — {booking.dealer.name}",
         template_name="booking_received_admin",
-        context=context,
+        context={**context, "admin_booking_url": admin_booking_url(booking, booking_type)},
         reply_to=context["email"],
     )
 

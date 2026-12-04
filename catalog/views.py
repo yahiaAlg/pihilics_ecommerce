@@ -357,11 +357,11 @@ def wishlist_toggle_view(request):
     if item:
         item.delete()
         messages.success(request, f'Removed "{product.name}" from your wishlist.')
-        notify_wishlist_event(request, "removed", [product])
+        notify_wishlist_event(request, "removed", [product], wishlist=wishlist)
     else:
         wishlist.items.create(product=product)
         messages.success(request, f'Added "{product.name}" to your wishlist.')
-        notify_wishlist_event(request, "added", [product])
+        notify_wishlist_event(request, "added", [product], wishlist=wishlist)
     return redirect(request.POST.get("next") or "catalog:wishlist")
 
 

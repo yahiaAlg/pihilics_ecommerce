@@ -8,6 +8,9 @@ embedded form (support.views.handle_contact_submission is the one save
 path both go through — see that module's docstring).
 """
 
+from django.conf import settings
+from django.urls import reverse
+
 from core.emails import send_admin_email, send_branded_email
 
 
@@ -26,6 +29,9 @@ def send_contact_admin_alert(message):
     send_admin_email(
         subject=f"New Contact Message — {message.get_department_display()}",
         template_name="contact_alert_admin",
-        context={"message": message},
+        context={
+            "message": message,
+            "admin_url": f"{settings.SITE_URL}{reverse('admin:support_contactmessage_change', args=[message.pk])}",
+        },
         reply_to=message.email,
     )

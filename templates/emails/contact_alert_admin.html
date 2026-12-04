@@ -16,4 +16,6 @@
 <p style="margin:20px 0 0;font-size:13px;line-height:1.6;color:#444;">
   Reply directly to this email to respond to {{ message.name }}.
 </p>
+
+{% include "emails/_button.html" with url=admin_url label="Open message in admin" %}
 {% endblock %}
