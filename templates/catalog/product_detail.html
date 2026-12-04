@@ -7,11 +7,12 @@
   .rating-summary { display:flex; align-items:center; gap:10px; margin-bottom:16px; color:#999; font-size:.85rem; text-decoration:none; width:fit-content; }
   .rating-summary:hover span { color:#0B0B0B; text-decoration:underline; }
   .rate-box { margin-top:30px; max-width:480px; }
-  .star-picker { display:inline-flex; flex-direction:row-reverse; justify-content:flex-end; gap:2px; font-size:2rem; }
+  .star-picker { display:inline-flex; flex-direction:row-reverse; justify-content:flex-end; gap:4px; font-size:2rem; position:relative; }
   .star-picker input { position:absolute; opacity:0; pointer-events:none; }
-  .star-picker label { cursor:pointer; color:#cfcfc8; line-height:1; transition:color .12s; }
-  .star-picker label:hover, .star-picker label:hover ~ label, .star-picker input:checked ~ label { color:#F2E900; filter:drop-shadow(0 0 0 #0B0B0B); }
-  .star-picker input:focus-visible + label { outline:2px solid #0B0B0B; outline-offset:2px; }
+  .star-picker label { cursor:pointer; color:var(--line-light); line-height:1; transition:color .2s ease, transform .2s ease; }
+  .star-picker label:hover { transform:scale(1.1); }
+  .star-picker label:hover, .star-picker label:hover ~ label, .star-picker input:checked ~ label { color:var(--volt); filter:drop-shadow(0 0 1px var(--ink)); }
+  .star-picker input:focus-visible + label { outline:2px solid var(--ink); outline-offset:2px; }
   .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 </style>
 {% endblock %}
@@ -259,8 +260,14 @@
             <label for="rate-{{ value }}" title="{{ label }}"><i class="bx bxs-star"></i><span class="sr-only">{{ label }}</span></label>
             {% endfor %}
           </div>
-          <label>Title (optional)<input type="text" name="title" maxlength="150" value="{{ my_review.title }}"></label>
-          <label>Comment (optional)<textarea name="body" rows="4">{{ my_review.body }}</textarea></label>
+          <div class="form-group" style="margin:0">
+            <label class="form-label" for="reviewTitle">Title (optional)</label>
+            <input type="text" id="reviewTitle" name="title" maxlength="150" class="form-control" value="{{ my_review.title }}">
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label" for="reviewBody">Comment (optional)</label>
+            <textarea id="reviewBody" name="body" rows="4" class="form-control">{{ my_review.body }}</textarea>
+          </div>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
             <button type="submit" class="btn-volt btn-sm">{% if my_review %}Update Review{% else %}Submit Rating{% endif %}</button>
             {% if my_review %}<button type="submit" form="reviewDeleteForm" class="btn-outline btn-sm">Remove my review</button>{% endif %}

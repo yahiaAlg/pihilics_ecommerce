@@ -359,7 +359,7 @@ def wishlist_move_to_cart_view(request):
     add_item_to_cart(get_cart(request), product, quantity=1, selected_color=color, selected_size=size)
     get_wishlist(request).items.filter(product=product).delete()
     messages.success(request, f'Moved "{product.name}" to your cart.')
-    return redirect(request.POST.get("next") or "catalog:wishlist")
+    return redirect("cart:cart_detail")
 
 
 @require_POST
@@ -373,7 +373,7 @@ def wishlist_move_all_to_cart_view(request):
         add_item_to_cart(cart, product, quantity=1, selected_color=color, selected_size=size)
     wishlist.items.all().delete()
     messages.success(request, "All items moved to your cart.")
-    return redirect(request.POST.get("next") or "catalog:wishlist")
+    return redirect("cart:cart_detail")
 
 
 def search_view(request):

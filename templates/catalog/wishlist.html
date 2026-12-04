@@ -38,7 +38,7 @@
           <div class="product-card-name">{{ product.name }}</div>
           <div class="product-card-rating">{% star_rating product.average_rating %}<span class="count">({{ product.review_count_cached }})</span></div>
           <div class="product-card-price">{{ product.price|price }}</div>
-          <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+          <div class="wishlist-actions">
             <form method="post" action="{% url 'catalog:wishlist_move_to_cart' %}">
               {% csrf_token %}
               <input type="hidden" name="product_id" value="{{ product.id }}">
