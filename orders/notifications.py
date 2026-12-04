@@ -94,11 +94,13 @@ def _shipment_details(order):
     events = list(order.shipment_events.all())
     carrier = next((e.carrier for e in reversed(events) if e.carrier), "")
     number = next((e.tracking_number for e in reversed(events) if e.tracking_number), "")
-    done = [e for e in events if e.is_complete]
+    from .models import latest_reached_event
+
+    latest = latest_reached_event(events)
     return {
         "carrier": carrier,
         "tracking_number": number,
-        "current_stage": done[-1].get_stage_display() if done else "",
+        "current_stage": latest.get_stage_display() if latest else "",
     }
 
 

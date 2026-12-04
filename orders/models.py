@@ -1,9 +1,10 @@
 import os
-from datetime import date
+from datetime import date, datetime, timezone as dt_timezone
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 from core.constants import wilaya_choices
 
@@ -443,3 +444,22 @@ class ShipmentEvent(models.Model):
     def __str__(self):
         state = "done" if self.is_complete else "pending"
         return f"{self.order.reference} - {self.get_stage_display()} ({state})"
+
+    @property
+    def is_reached(self):
+        """
+        A stage has happened once it is ticked complete OR carries a date/time
+        that is not in the future (a future date is a schedule, not an event).
+        """
+        return self.is_complete or (self.occurred_at is not None and self.occurred_at <= timezone.now())
+
+
+def latest_reached_event(events):
+    """The reached stage (after Order Placed) with the latest date/time (ties: furthest along), or None."""
+    epoch = datetime(1970, 1, 1, tzinfo=dt_timezone.utc)
+    reached = [e for e in events if e.is_reached]
+    # "Order Placed" is the starting point, not progress: it only counts when
+    # nothing further along has been reached.
+    later = [e for e in reached if e.stage != ShipmentStage.ORDER_PLACED]
+    reached = later or reached
+    return max(reached, key=lambda e: (e.occurred_at or epoch, e.sort_order, e.pk), default=None)

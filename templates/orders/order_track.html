@@ -45,8 +45,8 @@
           {# stages are `done`; the single first not-yet-complete stage is #}
           {# `current`; everything after is unclassed. The view flags which #}
           {# one is current so no counting logic is duplicated in-template. #}
-          <div class="tracking-stage {% if event.is_complete %}done{% elif event.is_current %}current{% endif %}">
-            <div class="stage-dot"><i class="bx {% if event.is_complete %}bx-check{% elif event.is_current %}bx-time{% else %}bx-circle{% endif %}"></i></div>
+          <div class="tracking-stage {% if event.is_done %}done{% elif event.is_current %}current{% endif %}">
+            <div class="stage-dot"><i class="bx {% if event.is_done %}bx-check{% elif event.is_current %}bx-time{% else %}bx-circle{% endif %}"></i></div>
             <div>
               <h6>{{ event.get_stage_display }}</h6>
               <div class="stage-date">{% if event.occurred_at %}{{ event.occurred_at|date:"N j, Y • g:i A" }}{% else %}Pending{% endif %}</div>

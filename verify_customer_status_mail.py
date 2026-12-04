@@ -181,6 +181,30 @@ order = fresh_order(customer); order.status = OrderStatus.CANCELLED; order.save(
 tick(order, bc, {"shipped": True})
 ok("cancelled order is never revived", order.status == OrderStatus.CANCELLED, order.status)
 
+print("\n=== A DATE ALONE (no tick) MAKES A STEP REACHED; LATEST DATE WINS ===")
+import datetime as _dt
+from django.utils import timezone as _tz
+def set_dates(order, client, dates):
+    page = client.get(f"/admin/orders/order/{order.pk}/change/")
+    ov = {st: {"occurred_at_0": d.strftime("%Y-%m-%d"), "occurred_at_1": d.strftime("%H:%M:%S")} for st, d in dates.items()}
+    client.post(f"/admin/orders/order/{order.pk}/change/", {"status": order.status, **formset_data(page, order, ov)})
+    order.refresh_from_db()
+now = _tz.now().replace(microsecond=0)
+order = fresh_order(customer); mail.outbox = []
+set_dates(order, bc, {"manufacturing": now - _dt.timedelta(hours=3), "quality_check": now - _dt.timedelta(hours=2), "shipped": now - _dt.timedelta(hours=1)})
+ok("dated (unticked) Shipped step is the latest -> status Shipped", order.status == OrderStatus.SHIPPED, order.status)
+ok("customer mailed Shipped", len(to_customer("Shipped")) == 1, [x.subject for x in mail.outbox])
+tb = cc.get(reverse("orders:order_track", args=[order.reference])).content.decode() if False else None
+cc2 = Client(); cc2.force_login(customer)
+tb = cc2.get(reverse("orders:order_track", args=[order.reference])).content.decode()
+ok("tracking page shows dated steps as done", tb.count("bx-check") >= 4, tb.count("bx-check"))
+set_dates(order, bc, {"delivered": now + _dt.timedelta(days=3)})
+ok("a FUTURE date is only a schedule -> status unchanged", order.status == OrderStatus.SHIPPED, order.status)
+set_dates(order, bc, {"delivered": now - _dt.timedelta(minutes=5)})
+ok("latest past date is Delivered -> status Delivered", order.status == OrderStatus.DELIVERED, order.status)
+set_dates(order, bc, {"delivered": now - _dt.timedelta(hours=10)})
+ok("the step with the LATEST date wins, not the furthest one", order.status == OrderStatus.SHIPPED, order.status)
+
 print("\n=== ADMIN CAN DELETE ORDERS; COMMERCIAL STAFF CANNOT ===")
 from catalog.models import Product as P
 order = fresh_order(customer)

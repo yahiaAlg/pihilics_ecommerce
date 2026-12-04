@@ -459,7 +459,8 @@ def order_track_view(request, reference):
     current_marked = False
     for event in events:
         event.is_current = False
-        if not event.is_complete and not current_marked:
+        event.is_done = event.is_reached  # ticked, or dated up to now
+        if not event.is_done and not current_marked:
             event.is_current = True
             current_marked = True
 

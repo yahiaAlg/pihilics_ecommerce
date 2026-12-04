@@ -32,6 +32,7 @@ on an email that was never sent.
 
 from django.contrib import admin, messages
 from django.db import transaction
+from django.utils import timezone
 from django.utils.html import format_html
 
 from core.emails import is_seller
@@ -45,6 +46,7 @@ from .models import (
     PaymentProofStatus,
     ShipmentEvent,
     ShipmentStage,
+    latest_reached_event,
 )
 
 ORDER_READONLY_FIELDS = (
@@ -216,10 +218,21 @@ class OrderAdmin(admin.ModelAdmin):
                 sub.instance.pk: dict(sub.initial)
                 for sub in formset.forms if sub.instance.pk
             }
+        if formset.model is ShipmentEvent:
+            # Un-ticking a step means it has not happened: drop its date too
+            # (unless the date was edited in the same submit), otherwise the
+            # date alone would keep it "reached".
+            for sub in formset.forms:
+                cd = getattr(sub, "cleaned_data", None)
+                if (cd and sub.instance.pk and not cd.get("DELETE") and "is_complete" in sub.changed_data
+                        and not cd.get("is_complete") and "occurred_at" not in sub.changed_data):
+                    sub.instance.occurred_at = None
         super().save_formset(request, form, formset, change)
         if formset.model is not ShipmentEvent or not formset.has_changed():
             return
         order = form.instance
+        # A step ticked complete without a date happened "now".
+        order.shipment_events.filter(is_complete=True, occurred_at__isnull=True).update(occurred_at=timezone.now())
         status_line = self._sync_status_with_tracking(order, form)
         lines = self._tracking_change_lines(formset, before)
         if not lines and not status_line:
@@ -243,7 +256,7 @@ class OrderAdmin(admin.ModelAdmin):
     @staticmethod
     def _sync_status_with_tracking(order, form):
         """
-        The order status follows the furthest *completed* tracking stage
+        The order status follows the stage with the latest date/time (ticked or dated up to now)
         (manufacturing / quality check -> Processing, shipped / out for
         delivery -> Shipped, delivered -> Delivered), in both directions, so
         ticking or un-ticking steps keeps the status truthful. Skipped when
@@ -253,14 +266,14 @@ class OrderAdmin(admin.ModelAdmin):
         """
         if order.status == OrderStatus.CANCELLED or "status" in form.changed_data:
             return ""
-        done = [e for e in order.shipment_events.all() if e.is_complete]
-        latest = done[-1].stage if done else ShipmentStage.ORDER_PLACED
+        event = latest_reached_event(order.shipment_events.all())
+        latest = event.stage if event else ShipmentStage.ORDER_PLACED
         target = STAGE_TO_STATUS.get(latest, OrderStatus.PROCESSING)
         if target == order.status:
             return ""
         order.status = target
         order.save(update_fields=["status", "updated_at"])
-        return f"Order status set to {order.get_status_display()} (latest completed stage: {ShipmentStage(latest).label})"
+        return f"Order status set to {order.get_status_display()} (latest stage by date: {ShipmentStage(latest).label})"
 
     @staticmethod
     def _tracking_change_lines(formset, before):
