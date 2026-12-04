@@ -153,7 +153,8 @@ def checkout_payment_view(request):
     else:
         payment = checkout.get("payment", {})
         form = CheckoutPaymentForm(initial={
-            "payment_method": payment.get("payment_method"),
+            # Manual Order is the default until the customer picks otherwise.
+            "payment_method": payment.get("payment_method") or PaymentMethod.MANUAL,
             "save_payment_method": payment.get("save_payment_method", True),
             "financing_plan": payment.get("financing_plan_id"),
             "insurance_tier": payment.get("insurance_tier_id"),

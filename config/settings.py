@@ -331,4 +331,30 @@ SELLER_GROUP_NAME = "Commercial"
 
 # Admin-alert mails for cart/account activity are sent from a background
 # thread so an SMTP round-trip never slows a customer's request.
-NOTIFY_ASYNC = env_bool("NOTIFY_ASYNC", default=True)
+# Default is inline (like order mails, which are known to deliver on the host):
+# daemon threads are unreliable under many shared-hosting process managers
+# (killed on recycle, thread limits), which silently dropped these alerts.
+# Set NOTIFY_ASYNC=True only if you run a long-lived worker (gunicorn etc.).
+NOTIFY_ASYNC = env_bool("NOTIFY_ASYNC", default=False)
+
+# Mail failures were only visible on stderr; also write them to a file so a
+# silent SMTP/thread problem can always be diagnosed after the fact.
+LOG_DIR = BASE_DIR / "logs"
+try:
+    LOG_DIR.mkdir(exist_ok=True)
+    _mail_log_handler = {
+        "class": "logging.handlers.RotatingFileHandler",
+        "filename": str(LOG_DIR / "notifications.log"),
+        "maxBytes": 1_000_000, "backupCount": 3, "encoding": "utf-8",
+        "formatter": "plain",
+    }
+except OSError:  # read-only filesystem: fall back to console only
+    _mail_log_handler = {"class": "logging.StreamHandler", "formatter": "plain"}
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"mail_file": _mail_log_handler, "console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "loggers": {"core.emails": {"handlers": ["mail_file", "console"], "level": "INFO", "propagate": False}},
+}

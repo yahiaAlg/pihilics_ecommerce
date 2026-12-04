@@ -36,8 +36,8 @@
               {# sales account exists to receive the money — the form #}
               {# enforces the same rule server-side. #}
               {% if checkout_settings.card_payments_enabled %}
-              <label class="payment-method{% if form.payment_method.value == 'cib' or not form.payment_method.value %} active{% endif %}" data-method-option>
-                <input type="radio" name="payment_method" value="cib" style="position:absolute;opacity:0;width:0;height:0"{% if form.payment_method.value == "cib" or not form.payment_method.value %} checked{% endif %}>
+              <label class="payment-method{% if form.payment_method.value == 'cib' %} active{% endif %}" data-method-option>
+                <input type="radio" name="payment_method" value="cib" style="position:absolute;opacity:0;width:0;height:0"{% if form.payment_method.value == "cib" %} checked{% endif %}>
                 <i class="bx bx-credit-card"></i>
                 <div><h6>CIB / Edahabia Card</h6><p>Pay online with an Algerian bank card — you'll be taken to our secure payment page after placing your order</p></div>
               </label>
@@ -62,10 +62,10 @@
               </div>
               {% endif %}
               {% if company.has_sales_account %}
-              {# With cards off, BaridiMob is the first selectable option, so #}
-              {# it inherits the "nothing chosen yet" default that CIB held. #}
-              <label class="payment-method{% if form.payment_method.value == 'baridimob' or not form.payment_method.value and not checkout_settings.card_payments_enabled %} active{% endif %}" data-method-option>
-                <input type="radio" name="payment_method" value="baridimob" style="position:absolute;opacity:0;width:0;height:0"{% if form.payment_method.value == "baridimob" or not form.payment_method.value and not checkout_settings.card_payments_enabled %} checked{% endif %}>
+              {# Manual Order is the default when nothing has been chosen yet; #}
+              {# BaridiMob is only pre-selected if the customer picked it. #}
+              <label class="payment-method{% if form.payment_method.value == 'baridimob' %} active{% endif %}" data-method-option>
+                <input type="radio" name="payment_method" value="baridimob" style="position:absolute;opacity:0;width:0;height:0"{% if form.payment_method.value == "baridimob" %} checked{% endif %}>
                 <i class="bx bx-transfer"></i>
                 <div><h6>BaridiMob / CCP / Bank Transfer</h6><p>Transfer to our sales account, then upload your receipt — we confirm it by email</p></div>
               </label>
@@ -73,7 +73,7 @@
               {# before choosing. The authoritative copy of these details is #}
               {# emailed with the order too, since a checkout page is the one #}
               {# place they're guaranteed to navigate away from. #}
-              <div data-baridimob-details style="display:{% if form.payment_method.value == 'baridimob' or not form.payment_method.value and not checkout_settings.card_payments_enabled %}block{% else %}none{% endif %};background:var(--bone);border-left:3px solid var(--volt-dim);padding:16px 18px;margin:-4px 0 16px">
+              <div data-baridimob-details style="display:{% if form.payment_method.value == 'baridimob' %}block{% else %}none{% endif %};background:var(--bone);border-left:3px solid var(--volt-dim);padding:16px 18px;margin:-4px 0 16px">
                 <p style="font-size:.82rem;color:#555;margin:0 0 10px;line-height:1.6">
                   After you place the order we'll show you our account details and email them to you.
                   Transfer the total, upload the receipt, and we'll confirm it — usually within one
@@ -84,9 +84,9 @@
                 </p>
               </div>
               {% endif %}
-              {# Last fallback default: nothing chosen, no cards, no sales account. #}
-              <label class="payment-method{% if form.payment_method.value == 'manual' or not form.payment_method.value and not checkout_settings.card_payments_enabled and not company.has_sales_account %} active{% endif %}" data-method-option>
-                <input type="radio" name="payment_method" value="manual" style="position:absolute;opacity:0;width:0;height:0"{% if form.payment_method.value == "manual" or not form.payment_method.value and not checkout_settings.card_payments_enabled and not company.has_sales_account %} checked{% endif %}>
+              {# Default: Manual Order is pre-selected when nothing is chosen yet. #}
+              <label class="payment-method{% if form.payment_method.value == 'manual' or not form.payment_method.value %} active{% endif %}" data-method-option>
+                <input type="radio" name="payment_method" value="manual" style="position:absolute;opacity:0;width:0;height:0"{% if form.payment_method.value == "manual" or not form.payment_method.value %} checked{% endif %}>
                 <i class="bx bx-money"></i>
                 <div><h6>Manual Order</h6><p>Cash on delivery or CCP / bank virement — our team will email you to confirm</p></div>
               </label>

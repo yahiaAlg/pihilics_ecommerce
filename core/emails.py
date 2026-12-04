@@ -85,6 +85,7 @@ def send_branded_email(*, to, subject, template_name, context, reply_to=None, at
         for filename, content, mimetype in attachments or ():
             message.attach(filename, content, mimetype)
         message.send(fail_silently=False)
+        logger.info("Sent '%s' email to %s", template_name, recipients)
         return True
     except Exception:
         logger.exception("Failed to send '%s' email to %s", template_name, recipients)
