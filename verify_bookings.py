@@ -3,6 +3,8 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 django.setup()
 from django.conf import settings
 settings.ALLOWED_HOSTS = list(settings.ALLOWED_HOSTS) + ["testserver"]
+settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+settings.NOTIFY_ASYNC = False
 
 from datetime import timedelta
 from django.test import Client
@@ -122,37 +124,64 @@ ok("hidden tier input present", 'id="svcTierInput"' in html)
 ok("garage selector hidden for guests", 'name="garage_entry"' not in html)
 ok("csrf present", "csrfmiddlewaretoken" in html)
 
+print("\n=== SERVICE: BIKE MUST BE ONE PURCHASED FROM US ===")
+from django.contrib.auth import get_user_model
+from django.core import mail
+from accounts.models import GarageEntry
+base = {"service_tier": tier.pk, "dealer": dealer.pk, "date": free_date, "time_slot": "afternoon",
+        "contact_first_name": "Karim", "contact_last_name": "Benali",
+        "contact_email": "karim@example.com", "contact_phone": "+213 555 0177"}
+n0 = ServiceBooking.objects.count()
+r = s.post("/bookings/service/", {**base, "product": bike.pk})
+ok("guest cannot book with a free-pick bike", r.status_code == 200 and ServiceBooking.objects.count() == n0)
+ok("guest told to log in", "Log in" in r.content.decode() or "log in" in r.content.decode())
+
+u = Client()
+u.post("/accounts/login/", {"email": "amina.benali@example.dz", "password": "Pihilics#Demo2026"})
+amina = get_user_model().objects.get(username="amina.benali")
+entries = amina.garage_entries.all()
+ok("amina has purchased bikes in seed", entries.exists())
+e = entries.first()
+r = u.get("/bookings/service/")
+html = r.content.decode()
+ok("single select of purchased bikes, no free product picker", 'name="garage_entry"' in html and 'name="product"' not in html)
+ok("select lists the purchased bike with VIN", e.product.name in html and e.vin in html)
+ok("contact prefilled for signed-in user", "amina.benali@example.dz" in html)
+r = u.get(f"/bookings/service/?garage_entry={e.pk}")
+ok("?garage_entry pre-selects", f'value="{e.pk}" selected' in r.content.decode())
+
+other_entry = GarageEntry.objects.exclude(user=amina).first()
+if other_entry:
+    r = u.post("/bookings/service/", {**base, "garage_entry": other_entry.pk})
+    ok("someone else's bike rejected", r.status_code == 200 and ServiceBooking.objects.count() == n0)
+r = u.post("/bookings/service/", {**base, "product": bike.pk})
+ok("no garage entry (forged product) rejected", r.status_code == 200 and ServiceBooking.objects.count() == n0)
+
 print("\n=== SERVICE: VALID POST -> PRG ===")
-r = s.post("/bookings/service/", {
-    "service_tier": tier.pk, "product": bike.pk, "dealer": dealer.pk,
-    "date": free_date, "time_slot": "afternoon",
-    "contact_first_name": "Karim", "contact_last_name": "Benali",
-    "contact_email": "karim@example.com", "contact_phone": "+213 555 0177"})
+mail.outbox = []
+r = u.post("/bookings/service/", {**base, "garage_entry": e.pk, "product": bike.pk})
 ok("redirects (PRG)", r.status_code == 302, r.get("Location"))
 sb = ServiceBooking.objects.order_by("-id").first()
+ok("product derived from the purchased bike, not the posted one", sb.product_id == e.product_id and sb.garage_entry_id == e.pk)
 ok("booking created with tier", sb.service_tier_id == tier.pk)
 ok("starts as requested", sb.status == BookingStatus.REQUESTED)
-r = s.get(r["Location"])
+m = next((x for x in mail.outbox if "New Service Appointment" in x.subject), None)
+ok("staff alert sent to admin + commercial team", m is not None and len(m.to) >= 2, m and m.to)
+ok("alert shows VIN", e.vin in dict((ct, b) for b, ct in m.alternatives)["text/html"])
+r = u.get(r["Location"])
 html = r.content.decode()
 ok("confirmation renders with price", r.status_code == 200 and "DA" in html)
 ok("stranger blocked", Client().get(f"/bookings/service/{sb.pk}/confirmation/").status_code == 403)
 
-print("\n=== GARAGE PRE-SELECT (spec 6.13 entry point) ===")
-u = Client()
-u.post("/accounts/login/", {"email": "amina.benali@example.dz", "password": "Pihilics#Demo2026"})
-r = u.get("/bookings/service/")
-html = r.content.decode()
-from django.contrib.auth import get_user_model
-amina = get_user_model().objects.get(username="amina.benali")
-entries = amina.garage_entries.all()
-if entries.exists():
-    ok("garage selector shown to owner", 'name="garage_entry"' in html)
-    e = entries.first()
-    r = u.get(f"/bookings/service/?garage_entry={e.pk}")
-    ok("garage_entry pre-selects its bike", f'value="{e.product.pk}" selected' in r.content.decode())
-else:
-    print("  SKIP  amina has no garage entries in seed")
-ok("contact prefilled for signed-in user", "amina.benali@example.dz" in html)
+mail.outbox = []
+TestRideBooking.objects.filter(email="x@y.com").delete()
+from django.test.utils import override_settings
+r = Client().post("/bookings/test-ride/", {
+    "product": bike.pk, "dealer": dealer.pk, "date": str(timezone.localdate() + timedelta(days=40)), "time_slot": "morning",
+    "first_name": "T", "last_name": "R", "email": "tr@example.com", "phone": "+1",
+    "license_number": "L1", "waiver_acknowledged": "on"})
+m = next((x for x in mail.outbox if "New Test Ride" in x.subject), None)
+ok("test ride alert also reaches admin + commercial team", m is not None and len(m.to) >= 2, m and m.to)
 
 print("\n=== DEALER QUEUE (BR-BK-03/04) ===")
 r = Client().get("/bookings/dealer-queue/")

@@ -15,7 +15,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.models import UserRole
 
-from .forms import ServiceBookingForm, TestRideBookingForm
+from .forms import ServiceBookingForm, TestRideBookingForm, purchased_garage_entries
 from .models import BookingStatus, ServiceBooking, TestRideBooking
 
 
@@ -102,12 +102,13 @@ def service_booking_view(request):
             "contact_first_name": request.user.first_name, "contact_last_name": request.user.last_name,
             "contact_email": request.user.email, "contact_phone": request.user.profile.phone,
         }
+        owned = purchased_garage_entries(request.user)
         garage_entry_id = request.GET.get("garage_entry")
-        if garage_entry_id:
-            entry = request.user.garage_entries.filter(pk=garage_entry_id).first()
-            if entry:
-                initial["garage_entry"] = entry
-                initial["product"] = entry.product
+        entry = owned.filter(pk=garage_entry_id).first() if garage_entry_id else None
+        if entry is None and owned.count() == 1:
+            entry = owned.first()  # only one purchased bike: nothing to choose
+        if entry:
+            initial["garage_entry"] = entry
 
     if request.method == "POST":
         form = ServiceBookingForm(request.POST, user=request.user)
@@ -129,10 +130,7 @@ def service_booking_view(request):
         # scopes `garage_entry`'s queryset to this user (so a forged pk from
         # another account is rejected server-side regardless) -- this is only
         # so the template can decide whether to show the field at all.
-        "garage_entries": (
-            request.user.garage_entries.select_related("product").all()
-            if request.user.is_authenticated else []
-        ),
+        "garage_entries": purchased_garage_entries(request.user),
     })
 
 

@@ -36,7 +36,7 @@ from django.views.decorators.http import require_POST
 
 from cart.utils import add_item_to_cart, get_cart
 from core.models import CheckoutSettings
-from core.notifications import notify_wishlist_event
+from core.notifications import notify_review_event, notify_wishlist_event
 
 from .forms import AccessoryFilterForm, MotorcycleFilterForm, ReviewForm, SearchForm
 from orders.models import OrderStatus
@@ -202,6 +202,8 @@ def review_submit_view(request, slug):
         return redirect("catalog:product_detail", slug=slug)
 
     existing = Review.objects.filter(product=product, user=request.user).first()
+    # Snapshot before the ModelForm mutates `existing` in place, for the staff alert's old -> new.
+    before = {"rating": existing.rating, "title": existing.title, "body": existing.body} if existing else None
     form = ReviewForm(request.POST, instance=existing)
     if form.is_valid():
         review = form.save(commit=False)
@@ -212,6 +214,15 @@ def review_submit_view(request, slug):
             order__user=request.user
         ).exclude(order__status=OrderStatus.CANCELLED).exists()
         review.save()
+        if before is None:
+            notify_review_event(request.user, product, "posted", review)
+        else:
+            changes = [
+                (label, before[key], getattr(review, key))
+                for key, label in (("rating", "Rating"), ("title", "Title"), ("body", "Comment"))
+                if before[key] != getattr(review, key)
+            ]
+            notify_review_event(request.user, product, "updated", review, changes)
         messages.success(
             request, "Your review has been updated." if existing else "Thank you — your rating has been posted."
         )
@@ -227,8 +238,14 @@ def review_submit_view(request, slug):
 def review_delete_view(request, slug):
     """Lets a customer withdraw their own review (and so their rating)."""
     product = get_object_or_404(Product, slug=slug)
-    deleted, _ = Review.objects.filter(product=product, user=request.user).delete()
-    if deleted:
+    review = Review.objects.filter(product=product, user=request.user).first()
+    if review:
+        snapshot = Review(
+            product=product, rating=review.rating, title=review.title, body=review.body,
+            is_verified_purchase=review.is_verified_purchase,
+        )
+        review.delete()
+        notify_review_event(request.user, product, "removed", snapshot)
         messages.success(request, "Your review has been removed.")
     return redirect(f"{reverse('catalog:product_detail', kwargs={'slug': slug})}#reviews")
 

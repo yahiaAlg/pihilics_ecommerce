@@ -6,7 +6,7 @@ from bookings/signals.py. Two events, shared across both booking types
 since they share BookingStatus and the same dealer-queue approval flow:
 
 - Booking received (REQUESTED, i.e. just created): one email to the
-  customer, one to the admin inbox so staff know to act on the dealer
+  customer, one to the admin + commercial team inboxes so staff know to act on the dealer
   queue (bookings:dealer_queue).
 - Booking status changed (dealer staff confirming/cancelling/completing
   from the queue — bookings.views.booking_update_status_view is the only
@@ -21,7 +21,7 @@ mailing purposes, so _describe() below normalizes both into one shape
 the templates render from.
 """
 
-from core.emails import send_admin_email, send_branded_email
+from core.emails import send_branded_email, send_staff_email
 
 
 def _describe(booking, booking_type):
@@ -54,7 +54,8 @@ def send_booking_received(booking, booking_type):
         template_name="booking_received_customer",
         context=context,
     )
-    send_admin_email(
+    # Admin *and* the commercial/sales team, one shared thread.
+    send_staff_email(
         subject=f"New {context['booking_label']} — {booking.dealer.name}",
         template_name="booking_received_admin",
         context=context,

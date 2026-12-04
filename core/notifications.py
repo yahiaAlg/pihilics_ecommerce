@@ -154,3 +154,51 @@ def notify_wishlist_event(request, event, products, cart=None):
         context=ctx,
         reply_to=user.email if user and user.email else None,
     )
+
+
+REVIEW_EVENT_LABELS = {
+    "posted": "New Rating",
+    "updated": "Rating Changed",
+    "removed": "Rating Removed",
+}
+
+
+def notify_review_event(user, product, event, review, changes=None):
+    """
+    Admin + seller alert for a customer's rating: `event` is "posted",
+    "updated" (with `changes`, a list of (label, old, new); nothing is sent
+    if it is empty) or "removed". `review` is the saved review, or the
+    pre-delete snapshot for "removed". Customer/product-level aggregates are
+    re-read so the mail shows the product's new average.
+    """
+    if event == "updated" and not changes:
+        return
+    from catalog.models import Product, Review
+
+    fresh = Product.objects.filter(pk=product.pk).first() or product
+    label = REVIEW_EVENT_LABELS[event]
+    run_in_background(
+        send_staff_email,
+        subject=f"{label} — {product.name} ({review.rating}★)",
+        template_name="review_event_staff",
+        context={
+            **_customer_ctx(user),
+            "event": event,
+            "event_label": label,
+            "product": product,
+            "review": review,
+            "is_verified_purchase": review.is_verified_purchase,
+            "changes": [
+                {"label": l, "old": o if o not in (None, "") else "—", "new": n if n not in (None, "") else "—"}
+                for l, o, n in (changes or [])
+            ],
+            "new_average": fresh.average_rating,
+            "new_count": fresh.review_count_cached,
+            "product_url": f"{settings.SITE_URL}{reverse('catalog:product_detail', kwargs={'slug': product.slug})}#reviews",
+            "review_admin_url": (
+                "" if event == "removed" or not review.pk
+                else f"{settings.SITE_URL}{reverse('admin:catalog_review_change', args=[review.pk])}"
+            ),
+        },
+        reply_to=user.email or None,
+    )

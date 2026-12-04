@@ -11,6 +11,8 @@
 {% include "emails/_info_row.html" with label="Date" value=booking.date %}
 {% include "emails/_info_row.html" with label="Time" value=booking.get_time_slot_display %}
 {% include "emails/_info_row.html" with label="Vehicle" value=booking.product.name %}
+{% if booking.garage_entry and booking.garage_entry.vin %}{% include "emails/_info_row.html" with label="VIN" value=booking.garage_entry.vin %}{% endif %}
+{% if booking_type == "service" %}{% include "emails/_info_row.html" with label="Service" value=booking.service_tier.get_name_display %}{% endif %}
 
 <p style="margin:20px 0 0;font-size:13px;line-height:1.6;color:#444;">
   Confirm, cancel, or complete this request from the dealer booking queue.

@@ -197,6 +197,37 @@ ok("move all redirects to cart", r["Location"] == reverse("cart:cart_detail"))
 m = last_wl("Moved from Wishlist to Cart")
 ok("move all -> one mail for all items", m is not None and "2 items" in m.subject, m and m.subject)
 
+print("\n=== RATING EVENTS ===")
+cache.clear()
+from catalog.models import Review
+rp = prods[0]
+Review.objects.filter(product=rp, user=user).delete()
+rc = Client(); rc.force_login(user)
+submit = reverse("catalog:review_submit", kwargs={"slug": rp.slug})
+mail.outbox = []
+rc.post(submit, {"rating": 4, "title": "Solid", "body": "Great value"})
+m = next((x for x in mail.outbox if "New Rating" in x.subject), None)
+ok("new rating -> staff mail", m is not None, m and m.subject)
+ok("goes to admin + sellers", admin_addr in m.to and len(m.to) >= 2, m.to)
+ok("shows stars, title and comment", "4 / 5" in html(m) and "Solid" in html(m) and "Great value" in html(m))
+ok("links to review moderation", "/admin/catalog/review/" in html(m))
+
+mail.outbox = []
+rc.post(submit, {"rating": 4, "title": "Solid", "body": "Great value"})
+ok("resubmitting identical review sends nothing", not any("Rating" in x.subject for x in mail.outbox))
+
+mail.outbox = []
+rc.post(submit, {"rating": 2, "title": "Solid", "body": "Broke after a week"})
+m = next((x for x in mail.outbox if "Rating Changed" in x.subject), None)
+ok("changed rating -> staff mail", m is not None, m and m.subject)
+ok("shows old -> new for changed fields only", "Rating" in html(m) and "Comment" in html(m) and "Broke after a week" in html(m) and ">Title<" not in html(m))
+
+mail.outbox = []
+rc.post(reverse("catalog:review_delete", kwargs={"slug": rp.slug}))
+m = next((x for x in mail.outbox if "Rating Removed" in x.subject), None)
+ok("removed rating -> staff mail", m is not None, m and m.subject)
+ok("removed mail keeps the withdrawn review text", "Broke after a week" in html(m))
+
 # cleanup
 order.items.all().delete(); order.delete()
 for u in (user, seller, boss): u.delete()

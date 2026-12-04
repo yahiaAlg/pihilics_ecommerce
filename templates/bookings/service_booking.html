@@ -79,33 +79,22 @@
           <input type="hidden" name="service_tier" id="svcTierInput" value="{{ form.service_tier.value|default:'' }}">
           {% for error in form.service_tier.errors %}<div style="color:var(--error);font-size:.8rem;margin-bottom:12px">{{ error }}</div>{% endfor %}
 
-          {% if garage_entries %}
-          {# No counterpart in the static build, which had no concept of an #}
-          {# owned bike. Spec 6.13's Garage entry point (`?garage_entry=<id>`) #}
-          {# needs the value to survive a failed POST, and a signed-in owner #}
-          {# should be able to pick which of their bikes the booking is for. #}
-          {# Shown only when the user actually has Garage entries. #}
           <div class="form-group">
-            <label class="form-label">From Your Garage (optional)</label>
-            <select name="garage_entry" class="form-select">
-              <option value="">Not from my garage</option>
+            <label class="form-label" for="svcGarageEntry">Your Motorcycle</label>
+            {% if garage_entries %}
+            {# Only bikes bought from us (Garage entries, created at purchase) can be serviced. #}
+            <select name="garage_entry" id="svcGarageEntry" class="form-select" required>
+              <option value="">Select your bike...</option>
               {% for entry in garage_entries %}
               <option value="{{ entry.pk }}"{% if form.garage_entry.value|stringformat:"s" == entry.pk|stringformat:"s" %} selected{% endif %}>{{ entry.product.name }}{% if entry.vin %} — {{ entry.vin }}{% endif %}</option>
               {% endfor %}
             </select>
+            {% elif user.is_authenticated %}
+            <div class="form-control" style="color:#666">You haven't bought a motorcycle from us yet, so there is nothing to service. <a href="{% url 'catalog:shop' %}" style="text-decoration:underline;font-weight:700">Browse motorcycles</a></div>
+            {% else %}
+            <div class="form-control" style="color:#666"><a href="{% url 'accounts:login' %}?next={{ request.path }}" style="text-decoration:underline;font-weight:700">Log in</a> to choose from the motorcycles you bought from us.</div>
+            {% endif %}
             {% for error in form.garage_entry.errors %}<div style="color:var(--error);font-size:.8rem;margin-top:4px">{{ error }}</div>{% endfor %}
-          </div>
-          {% endif %}
-
-          <div class="form-group">
-            <label class="form-label">Your Motorcycle</label>
-            <select name="product" class="form-select" required>
-              <option value="">Select your bike...</option>
-              {% for product in form.fields.product.queryset %}
-              <option value="{{ product.pk }}"{% if form.product.value|stringformat:"s" == product.pk|stringformat:"s" %} selected{% endif %}>{{ product.name }}</option>
-              {% endfor %}
-            </select>
-            {% for error in form.product.errors %}<div style="color:var(--error);font-size:.8rem;margin-top:4px">{{ error }}</div>{% endfor %}
           </div>
           <div class="form-group">
             <label class="form-label">Preferred Dealer</label>
