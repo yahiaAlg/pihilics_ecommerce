@@ -1,0 +1,49 @@
+{% extends "emails/base_email.html" %}
+{% load catalog_extras %}
+
+{% block eyebrow_text %}{{ event_label }}{% endblock %}
+
+{% block content %}
+<p style="margin:0 0 20px;font-size:22px;font-weight:800;">{% if products|length == 1 %}{{ products.0.name }}{% else %}{{ products|length }} items{% endif %}</p>
+
+{% include "emails/_info_row.html" with label="Customer" value=customer_name %}
+{% if customer_email %}{% include "emails/_info_row.html" with label="Email" value=customer_email %}{% endif %}
+{% include "emails/_info_row.html" with label="Action" value=event_label %}
+
+{% if products|length > 1 or event == "moved" %}
+<p style="margin:20px 0 8px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#666;">{% if event == "moved" %}Moved{% else %}Items{% endif %}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+  {% for product in products %}
+  <tr>
+    <td style="padding:6px 0;font-size:13px;color:#0B0B0B;">{{ product.name }}</td>
+    <td style="padding:6px 0;font-size:13px;color:#0B0B0B;text-align:right;">{{ product.price|price }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+{% if event == "moved" and cart_items %}
+<p style="margin:20px 0 8px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#666;">Cart now holds</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+  {% for line in cart_items %}
+  <tr>
+    <td style="padding:6px 0;font-size:13px;color:#0B0B0B;">{{ line.quantity }} &times; {{ line.product.name }}</td>
+    <td style="padding:6px 0;font-size:13px;color:#0B0B0B;text-align:right;">{{ line.line_total|price }}</td>
+  </tr>
+  {% endfor %}
+  <tr>
+    <td style="padding:10px 0 0;font-size:13px;font-weight:800;">Subtotal</td>
+    <td style="padding:10px 0 0;font-size:13px;font-weight:800;text-align:right;">{{ cart_subtotal|price }}</td>
+  </tr>
+</table>
+{% endif %}
+
+<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#444;">
+  {% if event == "added" %}Saved interest, not a purchase yet — a good moment to follow up.
+  {% elif event == "removed" %}They dropped this from their wishlist.
+  {% else %}Not an order yet — a good moment to follow up if you want to help them check out.{% endif %}
+  {% if is_guest %}This is a guest visitor (no account).{% endif %}
+</p>
+
+{% if cart_admin_url %}{% include "emails/_button.html" with url=cart_admin_url label="View cart in admin" %}{% endif %}
+{% endblock %}

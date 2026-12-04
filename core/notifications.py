@@ -16,6 +16,15 @@ from core.emails import (
 )
 
 CART_ALERT_THROTTLE_SECONDS = 15 * 60
+# Add/remove on the heart icon is easy to spam; moves to the cart are rare and
+# always sent.
+WISHLIST_ALERT_THROTTLE_SECONDS = 2 * 60
+
+WISHLIST_EVENT_LABELS = {
+    "added": "Added to Wishlist",
+    "removed": "Removed from Wishlist",
+    "moved": "Moved from Wishlist to Cart",
+}
 
 
 def _customer_ctx(user):
@@ -101,4 +110,47 @@ def notify_seller_order_action(order, user, summary, previous_status=None):
             "previous_status": previous_status,
             "admin_order_url": admin_order_url(order),
         },
+    )
+
+
+def notify_wishlist_event(request, event, products, cart=None):
+    """
+    Admin + seller alert for a wishlist action: `event` is "added", "removed"
+    or "moved" (wishlist -> cart, one or many `products`). Add/remove alerts
+    are throttled per (customer-or-session, product, event); moves are not.
+    `cart` is passed for "moved" so the mail shows what the cart now holds.
+    """
+    products = list(products)
+    if not products:
+        return
+    user = request.user if request.user.is_authenticated else None
+    who = f"user:{user.pk}" if user else f"session:{request.session.session_key or 'anon'}"
+    if event in ("added", "removed"):
+        if not cache.add(
+            f"wishlist-alert:{who}:{event}:{products[0].pk}", 1, WISHLIST_ALERT_THROTTLE_SECONDS
+        ):
+            return
+
+    label = WISHLIST_EVENT_LABELS[event]
+    names = products[0].name if len(products) == 1 else f"{len(products)} items"
+    ctx = {
+        "event": event,
+        "event_label": label,
+        "products": products,
+        "is_guest": user is None,
+        "cart_items": list(cart.items.select_related("product")) if cart else [],
+        "cart_subtotal": cart.subtotal if cart else None,
+        "cart_admin_url": (
+            f"{settings.SITE_URL}{reverse('admin:cart_cart_change', args=[cart.pk])}" if cart else ""
+        ),
+        **(_customer_ctx(user) if user else {
+            "customer_name": "Guest visitor", "customer_email": "", "customer_url": "",
+        }),
+    }
+    run_in_background(
+        send_staff_email,
+        subject=f"{label} — {names}",
+        template_name="wishlist_event_staff",
+        context=ctx,
+        reply_to=user.email if user and user.email else None,
     )

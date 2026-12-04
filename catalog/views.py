@@ -36,6 +36,7 @@ from django.views.decorators.http import require_POST
 
 from cart.utils import add_item_to_cart, get_cart
 from core.models import CheckoutSettings
+from core.notifications import notify_wishlist_event
 
 from .forms import AccessoryFilterForm, MotorcycleFilterForm, ReviewForm, SearchForm
 from orders.models import OrderStatus
@@ -339,9 +340,11 @@ def wishlist_toggle_view(request):
     if item:
         item.delete()
         messages.success(request, f'Removed "{product.name}" from your wishlist.')
+        notify_wishlist_event(request, "removed", [product])
     else:
         wishlist.items.create(product=product)
         messages.success(request, f'Added "{product.name}" to your wishlist.')
+        notify_wishlist_event(request, "added", [product])
     return redirect(request.POST.get("next") or "catalog:wishlist")
 
 
@@ -356,8 +359,10 @@ def wishlist_move_to_cart_view(request):
     """
     product = get_object_or_404(Product, pk=request.POST.get("product_id"), is_active=True)
     color, size = _default_add_to_cart_options(product)
-    add_item_to_cart(get_cart(request), product, quantity=1, selected_color=color, selected_size=size)
+    cart = get_cart(request)
+    add_item_to_cart(cart, product, quantity=1, selected_color=color, selected_size=size)
     get_wishlist(request).items.filter(product=product).delete()
+    notify_wishlist_event(request, "moved", [product], cart=cart)
     messages.success(request, f'Moved "{product.name}" to your cart.')
     return redirect("cart:cart_detail")
 
@@ -372,6 +377,7 @@ def wishlist_move_all_to_cart_view(request):
         color, size = _default_add_to_cart_options(product)
         add_item_to_cart(cart, product, quantity=1, selected_color=color, selected_size=size)
     wishlist.items.all().delete()
+    notify_wishlist_event(request, "moved", products, cart=cart)
     messages.success(request, "All items moved to your cart.")
     return redirect("cart:cart_detail")
 

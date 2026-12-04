@@ -155,6 +155,48 @@ mail.outbox = []
 order.status = OrderStatus.DELIVERED; order.save()
 ok("no seller-activity mail for non-seller changes", staff_mail("updated by") is None)
 
+print("\n=== WISHLIST EVENTS ===")
+cache.clear()
+prods = list(Product.objects.filter(is_active=True)[:2])
+ok("have 2 products", len(prods) == 2)
+wc = Client()
+staff_to = None
+
+def last_wl(part):
+    return next((m for m in reversed(mail.outbox) if part in m.subject), None)
+
+mail.outbox = []
+wc.post(reverse("catalog:wishlist_toggle"), {"product_id": prods[0].pk})
+m = last_wl("Added to Wishlist")
+ok("add to wishlist -> staff mail", m is not None, m and m.subject)
+ok("goes to admin + sellers", admin_addr in m.to and len(m.to) >= 2, m.to)
+ok("mentions product", prods[0].name in html(m))
+
+mail.outbox = []
+wc.post(reverse("catalog:wishlist_toggle"), {"product_id": prods[0].pk})
+m = last_wl("Removed from Wishlist")
+ok("remove from wishlist -> staff mail", m is not None, m and m.subject)
+
+mail.outbox = []
+wc.post(reverse("catalog:wishlist_toggle"), {"product_id": prods[0].pk})
+ok("re-add within throttle window is not re-sent", last_wl("Added to Wishlist") is None)
+
+mail.outbox = []
+r = wc.post(reverse("catalog:wishlist_move_to_cart"), {"product_id": prods[0].pk})
+ok("move to cart redirects to cart", r.status_code == 302 and r["Location"] == reverse("cart:cart_detail"), r["Location"])
+m = last_wl("Moved from Wishlist to Cart")
+ok("move -> staff mail", m is not None, m and m.subject)
+ok("move mail lists cart contents", "Cart now holds" in html(m) and prods[0].name in html(m))
+
+mail.outbox = []
+wc.post(reverse("catalog:wishlist_toggle"), {"product_id": prods[1].pk})
+wc.post(reverse("catalog:wishlist_toggle"), {"product_id": prods[0].pk})
+mail.outbox = []
+r = wc.post(reverse("catalog:wishlist_move_all_to_cart"))
+ok("move all redirects to cart", r["Location"] == reverse("cart:cart_detail"))
+m = last_wl("Moved from Wishlist to Cart")
+ok("move all -> one mail for all items", m is not None and "2 items" in m.subject, m and m.subject)
+
 # cleanup
 order.items.all().delete(); order.delete()
 for u in (user, seller, boss): u.delete()
