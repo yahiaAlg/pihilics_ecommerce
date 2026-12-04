@@ -426,6 +426,10 @@ class ShipmentEvent(models.Model):
     stage = models.CharField(max_length=30, choices=ShipmentStage.choices)
     carrier = models.CharField(max_length=100, blank=True)
     tracking_number = models.CharField(max_length=100, blank=True)
+    note = models.CharField(
+        max_length=255, blank=True,
+        help_text="Optional message shown to the customer on this step of their tracking page and in the update email.",
+    )
     occurred_at = models.DateTimeField(null=True, blank=True, help_text="Null while the stage is still pending.")
     is_complete = models.BooleanField(default=False)
     sort_order = models.PositiveIntegerField(default=0)

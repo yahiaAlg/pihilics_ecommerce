@@ -85,7 +85,7 @@ STAGE_TO_STATUS = {
 class ShipmentEventInline(admin.TabularInline):
     model = ShipmentEvent
     extra = 0
-    fields = ("stage", "carrier", "tracking_number", "occurred_at", "is_complete", "sort_order")
+    fields = ("stage", "carrier", "tracking_number", "note", "occurred_at", "is_complete", "sort_order")
 
 
 def proof_file_link(obj):
@@ -283,13 +283,13 @@ class OrderAdmin(admin.ModelAdmin):
         def norm(field, value):
             if field == "occurred_at" and value:
                 return value.replace(microsecond=0)
-            if field in ("carrier", "tracking_number", "occurred_at"):
+            if field in ("carrier", "tracking_number", "note", "occurred_at"):
                 return value or None
             return value
 
         labels = {
             "stage": "Stage", "carrier": "Carrier", "tracking_number": "Tracking number",
-            "occurred_at": "Date & time", "is_complete": "Status", "sort_order": "Position in timeline",
+            "note": "Note", "occurred_at": "Date & time", "is_complete": "Status", "sort_order": "Position in timeline",
         }
         lines = []
         for ev in formset.new_objects:
@@ -307,7 +307,10 @@ class OrderAdmin(admin.ModelAdmin):
                     continue
                 o, n = norm(field, old.get(field)), norm(field, sub.cleaned_data[field])
                 if o != n:
-                    lines.append(f"{name} — {label}: {fmt(field, o)} → {fmt(field, n)}")
+                    if field == "note":  # customers read the message itself, not a diff of it
+                        lines.append(f"{name} — Note: {n}" if n else f"{name} — Note removed")
+                    else:
+                        lines.append(f"{name} — {label}: {fmt(field, o)} → {fmt(field, n)}")
         return lines
 
     @admin.action(description="Cancel selected orders (restores stock)")

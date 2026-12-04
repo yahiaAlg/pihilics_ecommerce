@@ -50,6 +50,7 @@
             <div>
               <h6>{{ event.get_stage_display }}</h6>
               <div class="stage-date">{% if event.occurred_at %}{{ event.occurred_at|date:"N j, Y • g:i A" }}{% else %}Pending{% endif %}</div>
+              {% if event.note %}<div class="stage-note" style="margin-top:6px;font-size:.85rem;color:#333;background:var(--bone);border-left:3px solid var(--volt-dim);padding:6px 10px;max-width:520px">{{ event.note }}</div>{% endif %}
             </div>
           </div>
           {% endfor %}

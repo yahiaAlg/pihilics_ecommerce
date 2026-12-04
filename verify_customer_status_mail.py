@@ -195,6 +195,29 @@ o1, o2 = fresh_order(customer), fresh_order(customer)
 r = bc.post("/admin/orders/order/", {"action": "delete_selected", "_selected_action": [o1.pk, o2.pk], "post": "yes"})
 ok("bulk delete works", not Order.objects.filter(pk__in=[o1.pk, o2.pk]).exists(), r.status_code)
 
+print("\n=== OPTIONAL NOTE ON A TRACKING STEP ===")
+order = fresh_order(customer)
+def post_note(client, stage, text, extra=None):
+    page = client.get(f"/admin/orders/order/{order.pk}/change/")
+    d = formset_data(page, order, {stage: {"note": text, **(extra or {})}})
+    client.post(f"/admin/orders/order/{order.pk}/change/", {"status": order.status, **d})
+mail.outbox = []
+post_note(sc, "manufacturing", "Delayed 2 days: waiting for a part")
+m = to_customer("Shipping Update")
+ok("customer is mailed the note", len(m) == 1 and "Delayed 2 days: waiting for a part" in html(m[0]), [x.subject for x in mail.outbox])
+cc = Client(); cc.force_login(customer)
+page_html = cc.get(reverse("orders:order_track", args=[order.reference])).content.decode()
+ok("note is visible on the customer's tracking page", "Delayed 2 days: waiting for a part" in page_html)
+mail.outbox = []
+post_note(sc, "manufacturing", "Delayed 2 days: waiting for a part")
+ok("same note saved again -> no mail", not to_customer(""), [x.subject for x in mail.outbox])
+post_note(bc, "manufacturing", "")
+ok("removing the note is reported", any("Note removed" in html(x) for x in to_customer("Shipping Update")))
+ok("note gone from the tracking page", "waiting for a part" not in cc.get(reverse("orders:order_track", args=[order.reference])).content.decode())
+mail.outbox = []
+post_note(bc, "shipped", "Handed to DHL", {"is_complete": "True"})
+ok("note + step completed in one save -> one Shipped mail with the note", len(to_customer("")) == 1 and "Handed to DHL" in html(to_customer("")[0]) and "Shipped" in to_customer("")[0].subject, [x.subject for x in mail.outbox])
+
 print("\n=== BULK CANCEL ACTION ===")
 order = fresh_order(customer); mail.outbox = []
 r = bc.post("/admin/orders/order/", {"action": "cancel_selected_orders", "_selected_action": [order.pk]})
